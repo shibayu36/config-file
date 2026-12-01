@@ -6,3 +6,5 @@ keybinding:
   universal:
     focusMainView: <enter>
     goInto: '0'
+    quit: <disabled>
+    return: [<esc>, <ctrl+g>, q]
