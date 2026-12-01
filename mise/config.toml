@@ -86,6 +86,7 @@ adopt = true
 "brew-cask:dropbox" = "latest"
 "brew-cask:ghostty" = "latest"
 "brew-cask:font-hack-nerd-font" = "latest"
+"brew-cask:jabra-direct" = "latest"
 "brew-cask:jordanbaird-ice@beta" = "latest"
 "brew-cask:karabiner-elements" = "latest"
 "brew-cask:obsidian" = "latest"
