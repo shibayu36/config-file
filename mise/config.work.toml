@@ -1,5 +1,6 @@
 [bootstrap.packages]
 "brew-cask:google-drive" = "latest"
+"brew-cask:notion" = "latest"
 
 [bootstrap.macos.launchd.agents.notify-work-memo]
 program = "~/development/config-file/scripts/notify-work-memo.sh"
