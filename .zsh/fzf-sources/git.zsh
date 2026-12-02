@@ -22,8 +22,11 @@ function fzf-git-recent-all-branches () {
 }
 zle -N fzf-git-recent-all-branches
 
-# open PRを全件取得すると大きなリポジトリでは十数秒かかるため、前回の一覧をキャッシュしてすぐ表示し、
-# 裏で取り直した一覧に差し替える。取得はfzfの外で始める。fzfのreload内で始めると、fzfを閉じたときに打ち切られるため。
+# open PRを全件取得すると大きなリポジトリでは十数秒かかるため、前回の一覧をキャッシュしてすぐ表示する。
+# 裏では自分のopen PRと全件を同時に取得し、取れた順にfzfの一覧を差し替える。
+# 自分のPRは数件なのですぐ取れ、キャッシュに無い新しい自分のPRもすぐ選べる。
+# 取得はfzfの外で始める。fzfのreload内で始めると、fzfを閉じたときに打ち切られるため。
+# キャッシュに書くのは全件の取得だけにして、書き込みが競合しないようにしている。
 function fzf-git-recent-pull-requests () {
     local remote_url=$(git remote get-url origin 2>/dev/null)
     if [ -z "$remote_url" ]; then
@@ -33,17 +36,28 @@ function fzf-git-recent-pull-requests () {
     local cache_dir=~/.cache/gh-pr-list
     local cache="$cache_dir/${remote_url//[\/:]/_}"
     mkdir -p "$cache_dir"
+    local dir=$(mktemp -d)
+    local sock="$dir/fzf.sock"
+    local template='{{range .}}{{printf "%.0f (%s) %s\n" .number .author.login .title}}{{end}}'
 
     (
-        gh pr list --json number,title,author --template '{{range .}}{{printf "%.0f (%s) %s\n" .number .author.login .title}}{{end}}' --limit 10000 > "$cache.$$" 2>/dev/null \
+        gh pr list --author @me --json number,title,author --template "$template" > "$dir/mine" \
+            && [ ! -e "$dir/all-done" ] \
+            && { cat "$dir/mine" "$cache" 2>/dev/null; } | awk '!seen[$1]++' | sort -k1,1nr > "$dir/merged" \
+            && curl -s --unix-socket "$sock" http://localhost -d "reload(cat ${(q)dir}/merged)"
+    ) >/dev/null 2>&1 &!
+    (
+        gh pr list --json number,title,author --template "$template" --limit 10000 > "$cache.$$" \
             && mv "$cache.$$" "$cache" \
+            && touch "$dir/all-done" \
+            && curl -s --unix-socket "$sock" http://localhost -d "reload(cat ${(q)cache})" \
             || rm -f "$cache.$$"
-    ) &!
-    local fetch_pid=$!
+    ) >/dev/null 2>&1 &!
 
     local selected_pr_number=$(cat "$cache" 2>/dev/null | \
-        fzf --bind "load:unbind(load)+reload-sync(while kill -0 $fetch_pid 2>/dev/null; do sleep 0.3; done; cat ${(q)cache} 2>/dev/null)" | \
+        fzf --listen="$sock" | \
         awk '{ print $1 }')
+    command rm -rf "$dir"
     if [ -n "$selected_pr_number" ]; then
         BUFFER="gh pr checkout ${selected_pr_number}"
         zle accept-line
