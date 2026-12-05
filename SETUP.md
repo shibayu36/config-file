@@ -19,6 +19,7 @@
   - `auth sufficient pam_tid.so`
   - pam_reattachが無いとherdrやtmuxのpane内でTouch IDが効かない。pam_tidより前に書く
 - ghroのtokenを登録する（後述の「ghro」を参照）
+- 仕事用Macでは、非公開の手順メモに従う
 
 ## 日々の同期
 - `git pull` してから `mise bootstrap` を実行する。宣言との差分だけが適用される
