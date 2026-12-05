@@ -594,7 +594,6 @@ nav.toc a { display: block; padding: 4px 8px; border-left: 2px solid #d1d9e0; co
 nav.toc a:hover { color: #1f2328; background: #f6f8fa; }
 nav.toc a.current { border-left-color: #fd8c73; color: #1f2328; font-weight: 600; background: #f6f8fa; }
 nav.toc code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
-@media (max-width: 1100px) { .layout { display: block; } nav.toc, #toc-open { display: none; } }
 section[id] { scroll-margin-top: 56px; }
 h1 { font-size: 24px; margin: 24px 0 4px; }
 h2 { font-size: 20px; margin: 48px 0 8px; padding-bottom: 6px; border-bottom: 1px solid #d1d9e0; }
