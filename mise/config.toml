@@ -70,6 +70,7 @@ adopt = true
 "brew:vhs" = "latest"
 "brew:k1low/tap/git-wt" = "latest"
 "brew:k1low/tap/mo" = "latest"
+"brew:songmu/tap/blogsync" = "latest"
 "brew:temporal" = "latest"
 "brew:docker" = "latest"
 "brew:docker-compose" = "latest"

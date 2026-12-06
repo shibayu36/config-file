@@ -1,5 +1,4 @@
 [bootstrap.packages]
-"brew:songmu/tap/blogsync" = "latest"
 "brew:redpen" = "latest"
 "brew:pandoc" = "latest"
 "brew:nkf" = "latest"
