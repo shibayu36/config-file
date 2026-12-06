@@ -16,7 +16,7 @@ Karabiner-Elements の設定。
 
 ### アプリ起動
 
-- **open Google Chrome by Option+c / Cursor by Option+v / Obsidian by Option+n / Finder by Option+a**
+- **open Google Chrome by Option+c / Grok Build (Cursor) by Option+v / Obsidian by Option+n / Finder by Option+a**
 
 ### Emacs 風キーバインドの補完
 

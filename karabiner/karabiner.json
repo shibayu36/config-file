@@ -180,7 +180,7 @@
             ]
           },
           {
-            "description": "open Cursor by Option+v",
+            "description": "open Grok Build (Cursor) by Option+v",
             "manipulators": [
               {
                 "from": {
@@ -193,7 +193,7 @@
                 },
                 "to": [
                   {
-                    "shell_command": "open -a 'Cursor'"
+                    "shell_command": "open -b com.todesktop.230313mzl4w4u92"
                   }
                 ],
                 "type": "basic"
