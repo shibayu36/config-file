@@ -222,6 +222,27 @@
             ]
           },
           {
+            "description": "open haro by Option+h",
+            "manipulators": [
+              {
+                "from": {
+                  "key_code": "h",
+                  "modifiers": {
+                    "mandatory": [
+                      "option"
+                    ]
+                  }
+                },
+                "to": [
+                  {
+                    "shell_command": "open -b com.google.Chrome.app.jjfhkbidlkhpinpdofapdeilgmokfond"
+                  }
+                ],
+                "type": "basic"
+              }
+            ]
+          },
+          {
             "description": "open Finder by Option+a",
             "manipulators": [
               {
