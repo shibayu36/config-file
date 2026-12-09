@@ -190,6 +190,28 @@ key = "AppleSymbolicHotKeys"
 path = ["27"]
 value = { enabled = true, value = { parameters = [65535, 122, 9437184], type = "standard" } }
 
+# macOS標準のスクリーンショットのショートカット（⌘⇧3、⌘⌃⇧3、⌘⇧4、⌘⇧5）を無効化し、Snapzyに同じキーを使わせる
+[[bootstrap.macos.defaults_entries]]
+domain = "com.apple.symbolichotkeys"
+key = "AppleSymbolicHotKeys"
+path = ["28"]
+value = { enabled = false, value = { parameters = [51, 20, 1179648], type = "standard" } }
+[[bootstrap.macos.defaults_entries]]
+domain = "com.apple.symbolichotkeys"
+key = "AppleSymbolicHotKeys"
+path = ["29"]
+value = { enabled = false, value = { parameters = [51, 20, 1441792], type = "standard" } }
+[[bootstrap.macos.defaults_entries]]
+domain = "com.apple.symbolichotkeys"
+key = "AppleSymbolicHotKeys"
+path = ["30"]
+value = { enabled = false, value = { parameters = [52, 21, 1179648], type = "standard" } }
+[[bootstrap.macos.defaults_entries]]
+domain = "com.apple.symbolichotkeys"
+key = "AppleSymbolicHotKeys"
+path = ["184"]
+value = { enabled = false, value = { parameters = [53, 23, 1179648], type = "standard" } }
+
 # トラックパッドのタップでクリック
 [bootstrap.macos.defaults."com.apple.AppleMultitouchTrackpad"]
 Clicking = true
