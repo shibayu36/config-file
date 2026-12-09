@@ -674,14 +674,17 @@ figure.fig svg { display: block; max-width: 100%; height: auto; margin: 0 auto; 
 const SVG_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="fig-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#59636e"/></marker></defs></svg>`;
 
 const SCRIPT = `
-const KEY = "diff-reading-guide:view";
+// ボタンで選んだときだけ保存する。開いただけで既定値を保存すると、既定値を変えても届かなくなるため。
+const KEY = "diff-reading-guide:view-choice";
 const setView = (v) => {
   document.body.dataset.view = v;
   for (const b of document.querySelectorAll(".view-switch button")) b.setAttribute("aria-pressed", String(b.dataset.view === v));
-  localStorage.setItem(KEY, v);
 };
-for (const b of document.querySelectorAll(".view-switch button")) b.addEventListener("click", () => setView(b.dataset.view));
-setView(localStorage.getItem(KEY) || "inline");
+for (const b of document.querySelectorAll(".view-switch button")) b.addEventListener("click", () => {
+  setView(b.dataset.view);
+  localStorage.setItem(KEY, b.dataset.view);
+});
+setView(localStorage.getItem(KEY) || "split");
 
 const WS_KEY = "diff-reading-guide:ws";
 const wsToggle = document.getElementById("ws-toggle");
@@ -757,7 +760,7 @@ ${notes}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(guide.title)}</title>
 <style>${CSS}</style>
-<body data-view="inline" data-ws="hide" data-toc="open">
+<body data-view="split" data-ws="hide" data-toc="open">
 ${SVG_DEFS}
 <div class="layout">
 <button id="toc-open" class="toc-button" title="目次を開く" aria-label="目次を開く">»</button>
