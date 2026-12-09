@@ -102,7 +102,6 @@ adopt = true
 "brew:mas" = "latest"
 "mas:302584613" = "latest" # Amazon Kindle
 "mas:539883307" = "latest" # LINE
-"mas:1120999687" = "latest" # Thor Launcher
 "mas:585829637" = "latest" # Todoist
 "mas:1494210770" = "latest" # Tomato 2
 
