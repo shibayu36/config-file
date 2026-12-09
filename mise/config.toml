@@ -126,6 +126,7 @@ adopt = true
 "~/.config/starship.toml" = { source = "~/development/config-file/starship.toml" }
 "~/.config/deck" = { source = "~/development/config-file/deck" }
 "~/.config/herdr/config.toml" = { source = "~/development/config-file/herdr/config.toml" }
+"~/.config/snapzy/config.toml" = { source = "~/development/config-file/snapzy/config.toml" }
 "~/Library/KeyBindings" = { source = "~/development/config-file/KeyBindings" }
 "~/Library/Application Support/lazygit/config.yml" = { source = "~/development/config-file/lazygit/config.yml" }
 "~/Library/Application Support/lazygit/tig.yml" = { source = "~/development/config-file/lazygit/tig.yml" }

@@ -1,0 +1,409 @@
+schema_version = 1
+snapzy_min_version = "2.2.0"
+
+[general]
+language = "ja"
+appearance = "system"
+use_liquid_glass = true
+play_sounds = true
+url_scheme_enabled = true
+cli_enabled = true
+show_menu_bar_icon = true
+start_at_login = true
+export_location = "~/Downloads"
+
+[updates]
+check_automatically = true
+download_automatically = false
+channel = "stable"
+
+[diagnostics]
+enabled = true
+retention_days = 3
+
+[menu_bar]
+icon_style = "default"
+item_order = ["captureArea", "captureAreaAnnotate", "captureApplication", "captureFullscreen", "captureActiveWindow", "scrollingCapture", "captureOCR", "captureTranslate", "captureSmartElement", "captureObjectCutout", "captureDelayed", "captureDelayedFullscreen", "recordScreen", "recordApplication", "openAnnotate", "combineImages", "pickColor", "measureScreen", "editVideo", "cloudUploads", "openHistory", "shortcutList"]
+hidden_items = []
+
+[capture]
+hide_desktop_icons = false
+hide_desktop_widgets = false
+
+[capture.naming]
+screenshot_template = "Snapzy_{datetime}_{ms}"
+recording_template = "Snapzy_Recording_{datetime}"
+
+[capture.screenshot]
+format = "png"
+clipboard_content = "image_and_file"
+include_snapzy = false
+show_cursor = false
+freeze_area = false
+delayed_capture_seconds = 3
+show_selection_area_overlay = true
+reverse_magnifier_zoom_direction = false
+show_magnifier_by_default = false
+show_magnifier_color_panel = true
+magnifier_size = "medium"
+include_window_shadow = true
+
+[capture.scrolling]
+show_hints = true
+
+[capture.ocr]
+success_notification = true
+selected_model = "builtin"
+custom_models = "[]"
+
+[capture.translate]
+target_language = ""
+selected_engine = "builtin"
+
+[capture.object_cutout]
+auto_crop = true
+
+[capture.after.screenshot]
+save = true
+quick_access = true
+copy_file = true
+open_annotate = false
+
+[capture.after.recording]
+save = true
+quick_access = true
+copy_file = true
+open_annotate = false
+
+[recording]
+format = "mov"
+quality = "high"
+max_resolution = "auto"
+fps = 30
+output_mode = "video"
+capture_system_audio = false
+capture_microphone = false
+microphone_device_id = "system-default"
+remember_last_area = true
+include_snapzy = false
+show_cursor = true
+dim_non_selected_area = true
+highlight_clicks = true
+show_keystrokes = false
+video_editor_zoom_transition_duration = 0.4
+
+[recording.mouse_highlight]
+size = 50.0
+animation_duration = 0.7
+color = "#003AFF"
+opacity = 0.5
+ripple_count = 3
+
+[recording.keystrokes]
+font_size = 16.0
+position = "bottomCenter"
+display_duration = 1.5
+
+[recording.annotation_shortcuts]
+modifier = "shift"
+hold_duration = 0.3
+
+[quick_access]
+enabled = true
+play_sounds = true
+open_in_finder_after_save = true
+position = "bottomRight"
+auto_dismiss = true
+auto_dismiss_delay = 10.0
+pause_countdown_on_hover = true
+overlay_scale = 1.0
+drag_drop = true
+two_finger_swipe_to_dismiss = true
+swipe_sensitivity = 1.0
+trackpad_swipe_mode = "inverted"
+pin_zoom_mode = "fixedViewport"
+swipe_left_action = "dismiss"
+swipe_right_action = "dismiss"
+hide_card_when_window_open = true
+animation_style = "slide"
+actions_order = ["copy", "saveOrOpen", "dismiss", "delete", "edit", "uploadToCloud", "pinToScreen"]
+enabled_actions = ["copy", "delete", "dismiss", "edit", "pinToScreen", "saveOrOpen", "uploadToCloud"]
+
+[quick_access.slots]
+center_top = "copy"
+center_bottom = "saveOrOpen"
+top_trailing = "dismiss"
+top_leading = "delete"
+bottom_leading = "edit"
+bottom_trailing = "uploadToCloud"
+
+[history]
+enabled = true
+retention_days = 30
+max_count = 500
+background_style = "hud"
+open_on_launch = false
+
+[history.floating]
+enabled = true
+position = "topCenter"
+default_filter = "all"
+max_displayed_items = 10
+scale = 1.0
+auto_clear_days = 0
+
+[cloud]
+provider = "aws_s3"
+bucket = ""
+region = "us-east-1"
+endpoint = ""
+custom_domain = ""
+expire_time = "7d"
+share_link_style = "descriptive"
+uploads_window_position = "center"
+
+[annotate]
+clipboard_image_open_behavior = "ask"
+default_tool = "selection"
+remember_last_tool = false
+close_after_drag = true
+bring_forward_after_drag = false
+quick_properties_sync = true
+combine_save_as_edit = true
+crop_snap_to_edges = true
+highlighter_text_snapping = true
+measure_unit = "points"
+measure_axis = "both"
+
+[shortcuts]
+enabled = true
+
+[shortcuts.global.fullscreen]
+enabled = true
+key = "3"
+modifiers = ["command", "shift"]
+
+[shortcuts.global.area]
+enabled = true
+key = "4"
+modifiers = ["command", "shift"]
+
+[shortcuts.global.repeat_area]
+enabled = false
+key = "4"
+modifiers = ["command", "shift", "control"]
+
+[shortcuts.global.area_annotate]
+enabled = true
+key = "7"
+modifiers = ["command", "shift"]
+
+[shortcuts.global.active_window]
+enabled = true
+key = "9"
+modifiers = ["command", "shift"]
+
+[shortcuts.global.scrolling_capture]
+enabled = true
+key = "6"
+modifiers = ["command", "shift"]
+
+[shortcuts.global.recording]
+enabled = true
+key = "5"
+modifiers = ["command", "shift"]
+
+[shortcuts.global.pause_resume_recording]
+enabled = true
+key = ""
+modifiers = []
+
+[shortcuts.global.toggle_pen_recording]
+enabled = true
+key = ""
+modifiers = []
+
+[shortcuts.global.restart_recording]
+enabled = true
+key = ""
+modifiers = []
+
+[shortcuts.global.delete_recording]
+enabled = true
+key = ""
+modifiers = []
+
+[shortcuts.global.delayed_capture]
+enabled = true
+key = ""
+modifiers = []
+
+[shortcuts.global.delayed_fullscreen]
+enabled = true
+key = ""
+modifiers = []
+
+[shortcuts.global.annotate]
+enabled = true
+key = "A"
+modifiers = ["command", "shift"]
+
+[shortcuts.global.video_editor]
+enabled = true
+key = "E"
+modifiers = ["command", "shift"]
+
+[shortcuts.global.cloud_uploads]
+enabled = true
+key = "L"
+modifiers = ["command", "shift"]
+
+[shortcuts.global.shortcut_list]
+enabled = true
+key = "K"
+modifiers = ["command", "shift"]
+
+[shortcuts.global.ocr]
+enabled = true
+key = "2"
+modifiers = ["command", "shift"]
+
+[shortcuts.global.translate]
+enabled = true
+key = "2"
+modifiers = ["shift", "option"]
+
+[shortcuts.global.smart_element]
+enabled = true
+key = "4"
+modifiers = ["shift", "option"]
+
+[shortcuts.global.object_cutout]
+enabled = true
+key = "1"
+modifiers = ["command", "shift"]
+
+[shortcuts.global.history]
+enabled = true
+key = "H"
+modifiers = ["command", "shift"]
+
+[shortcuts.global.pick_color]
+enabled = true
+key = ""
+modifiers = []
+
+[shortcuts.global.measure_screen]
+enabled = true
+key = "M"
+modifiers = ["shift", "option"]
+
+[shortcuts.overlay.area_application_capture]
+enabled = true
+key = "A"
+modifiers = []
+
+[shortcuts.overlay.recording_application_capture]
+enabled = true
+key = "A"
+modifiers = []
+
+[shortcuts.quick_access.edit_latest_capture]
+enabled = false
+key = "↩"
+modifiers = ["command"]
+
+[shortcuts.quick_access.card_actions]
+enabled = true
+
+[shortcuts.quick_access.card_actions.copy]
+enabled = true
+key = "C"
+modifiers = ["command"]
+
+[shortcuts.quick_access.card_actions.save_or_open]
+enabled = true
+key = "S"
+modifiers = ["command"]
+
+[shortcuts.quick_access.card_actions.dismiss]
+enabled = true
+key = "W"
+modifiers = ["command"]
+
+[shortcuts.quick_access.card_actions.delete]
+enabled = true
+key = "⌫"
+modifiers = ["command"]
+
+[shortcuts.quick_access.card_actions.edit]
+enabled = true
+key = "E"
+modifiers = ["command"]
+
+[shortcuts.quick_access.card_actions.upload_to_cloud]
+enabled = true
+key = "U"
+modifiers = ["command"]
+
+[shortcuts.quick_access.card_actions.pin_to_screen]
+enabled = true
+key = "P"
+modifiers = ["command"]
+
+[shortcuts.annotate_tools]
+disabled = []
+crop = "c"
+cutOut = "x"
+selection = "v"
+rectangle = "r"
+filledRectangle = "f"
+oval = "o"
+arrow = "a"
+line = "l"
+text = "t"
+highlighter = "h"
+blur = "b"
+spotlight = "s"
+counter = "n"
+measure = "u"
+watermark = "w"
+pencil = "p"
+
+[shortcuts.annotate_actions]
+disabled = []
+
+[shortcuts.annotate_actions.copy_and_close]
+enabled = true
+key = "C"
+modifiers = ["command", "shift"]
+
+[shortcuts.annotate_actions.toggle_sidebar]
+enabled = true
+key = "B"
+modifiers = ["command"]
+
+[shortcuts.annotate_actions.toggle_pin]
+enabled = true
+key = "P"
+modifiers = ["command", "control"]
+
+[shortcuts.annotate_actions.cloud_upload]
+enabled = true
+key = "U"
+modifiers = ["command"]
+
+[shortcuts.annotate_actions.auto_redact_sensitive_data]
+enabled = true
+key = ""
+modifiers = []
+
+[shortcuts.annotate_actions.auto_translate]
+enabled = true
+key = "T"
+modifiers = ["command", "shift"]
+
+[shortcuts.annotate_actions.translate_area]
+enabled = true
+key = "T"
+modifiers = ["command", "option"]
