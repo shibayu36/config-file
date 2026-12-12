@@ -97,13 +97,11 @@ Webで調べた結果を報告するときは、各主張が、ソースに書�
 
 ## GitHub上の情報やコンテンツを取得する場合
 - 自分のGitHubアカウントはshibayu36
-- GitHubの情報をreadonlyで取得するときは、ghroコマンドを使う
-- Pull Request(PR)のdiffを取得するときは、ghro pr diffを使う
-- ファイル内容を取得するとき、WebFetchを使うと取れない。ghroコマンドを使うこと
-- 何らかの書き込み操作を行うときはghroではなくghコマンドを利用する
+- GitHubの情報を取得するときは、ghコマンドを使う。WebFetchではファイル内容を取れない
+- Pull Request(PR)のdiffを取得するときは、gh pr diffを使う
 
 ## PullRequestの編集
-- PRのタイトル・本文はわたしも並行で編集することがある。更新する時は必ず直前に `ghro pr view --json title,body` で既存の内容を読み込み、それをベースに編集すること
+- PRのタイトル・本文はわたしも並行で編集することがある。更新する時は必ず直前に `gh pr view --json title,body` で既存の内容を読み込み、それをベースに編集すること
 - ローカルに保持している古い下書きファイルをそのまま `gh pr edit --body-file` で上書きしない（並行編集分が消えるため）
 
 ## git

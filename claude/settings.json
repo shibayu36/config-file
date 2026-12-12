@@ -49,7 +49,6 @@
       "Bash(gh run view:*)",
       "Bash(gh search:*)",
       "Bash(gh run list:*)",
-      "Bash(ghro:*)",
       "Bash(gitro:*)",
       "Bash(git ls-tree:*)",
       "Bash(git ls-files:*)",
