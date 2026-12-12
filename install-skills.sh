@@ -53,3 +53,6 @@ pnpx skills add herdrdev/herdr#2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01 -g -a cl
 
 pnpx skills add nanaism/yomiyasu#29d67ccb05e370b5958d72920a9cd1aa829dee80 -g -a claude-code codex -y --skill \
   yomiyasu
+
+pnpx skills add MaryCache/imozuru#21740091581f35d6d6e15dfa4c31b7fa84581c59 -g -a claude-code codex -y --skill \
+  imozuru
