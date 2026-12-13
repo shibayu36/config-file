@@ -189,13 +189,20 @@
     "reviewable-html-workbench@reviewable-html-workbench-local": false,
     "swift-lsp@claude-plugins-official": false,
     "typescript-lsp@claude-plugins-official": true,
-    "datadog@claude-plugins-official": true
+    "datadog@claude-plugins-official": true,
+    "pstack@cursor-plugins": true
   },
   "extraKnownMarketplaces": {
     "reviewable-html-workbench-local": {
       "source": {
         "source": "github",
         "repo": "u-ichi/reviewable-html-workbench"
+      }
+    },
+    "cursor-plugins": {
+      "source": {
+        "source": "github",
+        "repo": "cursor/plugins"
       }
     }
   },
