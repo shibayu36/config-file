@@ -291,6 +291,7 @@
   },
   "theme": "dark",
   "preferredNotifChannel": "terminal_bell",
+  "switchModelsOnFlag": true,
   "remoteControlAtStartup": true,
   "agentPushNotifEnabled": true,
   "skipAutoPermissionPrompt": true,
