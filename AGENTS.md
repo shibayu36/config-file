@@ -30,6 +30,10 @@ README・SETUP.mdなどの文書と、skillの出力テンプレートに適用�
 
 新しいskillは `skills/<名前>/` に作る。`mise bootstrap` で `~/.claude/skills` と `~/.agents/skills` にリンクされる。安定したskill（細かな修正が出なくなり、使って便利だと確認できたもの）は、`scripts/README.md` の手順で `shibayu36/agent-skills` に移す。
 
+## skillどうしの参照
+
+skillは、それだけで読んで使えるように書く。他のskillを参照するのは、参照先が無いとそのskillの作業が終わらないときだけにする。併用すると良くなるだけのskillは参照せず、使い分けを `claude/CLAUDE.md` と `codex/AGENTS.md` に書く。
+
 ## git
 
 commitとpushは、ユーザーに指示されたときだけ行う。変更を終えたら、commitせずに報告して指示を待つ。
