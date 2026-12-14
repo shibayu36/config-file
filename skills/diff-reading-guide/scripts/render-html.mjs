@@ -315,9 +315,9 @@ function wordDiffIgnoringIndent(a, b) {
   return [shift(ra, ia), shift(rb, ib)];
 }
 
-// before/after の行どうしを字下げを無視して比べ、片側にしか無い行に tone（"del" / "add"）を付ける。
+// before/after の行どうしを字下げを無視して比べ、両側にある行の区間（pairs）と、片側にしか無い行の区間（dels・adds）を交互に並べて返す。
 // 責務の移動では、コードがそのまま移って字下げだけ変わることが多いため、字下げは比べない。
-function markBeforeAfter(before, after) {
+function alignBeforeAfter(before, after) {
   const key = (r) => r.code.trim();
   const dp = Array.from({ length: before.length + 1 }, () => new Uint16Array(after.length + 1));
   for (let i = before.length - 1; i >= 0; i--) {
@@ -325,27 +325,100 @@ function markBeforeAfter(before, after) {
       dp[i][j] = key(before[i]) === key(after[j]) ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
     }
   }
-  let gapA = [];
-  let gapB = [];
-  const flush = () => {
-    for (const r of gapA) r.tone = "del";
-    for (const r of gapB) r.tone = "add";
-    for (let k = 0; k < Math.min(gapA.length, gapB.length); k++) {
-      [gapA[k].ranges, gapB[k].ranges] = wordDiffIgnoringIndent(gapA[k].code, gapB[k].code);
-    }
-    gapA = [];
-    gapB = [];
+  const segments = [];
+  const same = () => {
+    if (!segments.at(-1)?.pairs) segments.push({ pairs: [] });
+    return segments.at(-1).pairs;
+  };
+  const changed = () => {
+    if (!segments.at(-1)?.dels) segments.push({ dels: [], adds: [] });
+    return segments.at(-1);
   };
   let i = 0;
   let j = 0;
   while (i < before.length && j < after.length) {
-    if (key(before[i]) === key(after[j])) { flush(); i++; j++; }
-    else if (dp[i + 1][j] >= dp[i][j + 1]) gapA.push(before[i++]);
-    else gapB.push(after[j++]);
+    if (key(before[i]) === key(after[j])) same().push([before[i++], after[j++]]);
+    else if (dp[i + 1][j] >= dp[i][j + 1]) changed().dels.push(before[i++]);
+    else changed().adds.push(after[j++]);
   }
-  gapA.push(...before.slice(i));
-  gapB.push(...after.slice(j));
-  flush();
+  if (i < before.length) changed().dels.push(...before.slice(i));
+  if (j < after.length) changed().adds.push(...after.slice(j));
+  return segments;
+}
+
+// 片側にしか無い行に tone（"del" / "add"）と、変わった単語の範囲を付ける。
+function markBeforeAfter(segments) {
+  for (const { dels, adds } of segments) {
+    if (!dels) continue;
+    for (const r of dels) r.tone = "del";
+    for (const r of adds) r.tone = "add";
+    for (let k = 0; k < Math.min(dels.length, adds.length); k++) {
+      [dels[k].ranges, adds[k].ranges] = wordDiffIgnoringIndent(dels[k].code, adds[k].code);
+    }
+  }
+}
+
+// 変更に挟まれた、閉じ括弧だけのような中身の少ない一致は、前後の変更とまとめる。
+// 偶然の一致で区切ると、削除と追加が細切れに混ざって読めなくなるため。
+const MIN_ANCHOR_CHARS = 8;
+function joinWeakMatches(segments) {
+  const out = [];
+  segments.forEach((seg, i) => {
+    const prev = out.at(-1);
+    const chars = seg.pairs?.reduce((n, [, a]) => n + (a.code.match(/[\p{L}\p{N}_]/gu)?.length ?? 0), 0);
+    if (seg.pairs && i > 0 && i < segments.length - 1 && chars < MIN_ANCHOR_CHARS) {
+      prev.dels.push(...seg.pairs.map(([b]) => b));
+      prev.adds.push(...seg.pairs.map(([, a]) => a));
+    } else if (seg.dels && prev?.dels) {
+      prev.dels.push(...seg.dels);
+      prev.adds.push(...seg.adds);
+    } else out.push(seg.pairs ? seg : { dels: [...seg.dels], adds: [...seg.adds] });
+  });
+  return out;
+}
+
+// before/after を、1列の diff の rows にまとめる。両側にある行は、変更後の字下げで出す。
+// 独立した注釈は、同じファイルの次の行（無ければ前の行）に付いて動く。
+// ファイルが2つ以上ある側は、どの行がどのファイルか分かるよう、各ファイルの始まりに "file" の行を挟む。
+function mergeBeforeAfter(before, after, segments) {
+  const lead = new Map();
+  const tail = new Map();
+  const attach = (files, label) => {
+    let pending = [];
+    for (const { f, rows } of files) {
+      if (files.length > 1) pending.push({ type: "file", f, label });
+      let last = null;
+      for (const r of rows) {
+        if (r.type === "note") { pending.push(r); continue; }
+        lead.set(r, pending);
+        pending = [];
+        last = r;
+      }
+      if (last) {
+        tail.set(last, pending);
+        pending = [];
+      }
+    }
+    return pending;
+  };
+  const rest = [...attach(before, BEFORE_LABEL), ...attach(after, AFTER_LABEL)];
+
+  // 両側に同じ注釈があれば1つにする。
+  const both = (b, a) => [...b, ...a.filter((x) => x.type !== "note" || !b.some((y) => y.type === "note" && y.note.trim() === x.note.trim()))];
+  const out = [];
+  const push = (r, type) => out.push(...lead.get(r), { ...r, type }, ...tail.get(r) ?? []);
+  for (const { pairs, dels, adds } of joinWeakMatches(segments)) {
+    if (!pairs) {
+      for (const r of dels) push(r, "del");
+      for (const r of adds) push(r, "add");
+      continue;
+    }
+    for (const [b, a] of pairs) {
+      const note = [...new Set([b.note, a.note].filter(Boolean))].join(" ") || null;
+      out.push(...both(lead.get(b), lead.get(a)), { ...a, oldNo: b.oldNo, note }, ...both(tail.get(b) ?? [], tail.get(a) ?? []));
+    }
+  }
+  return [...out, ...rest];
 }
 
 function applyWordDiff(rows, diff = wordDiff) {
@@ -444,9 +517,31 @@ function codeHtml(row) {
 const noteHtml = (row) => `<span class="ai-note">${esc(row.note)}</span>`;
 const SIGN = { add: "+", del: "-", ctx: " " };
 
+const BEFORE_LABEL = { text: "変更前", tone: "del" };
+const AFTER_LABEL = { text: "変更後", tone: "add" };
+
+const labelHtml = (label) => (label ? `<span class="file-label ${label.tone}">${esc(label.text)}</span>` : "");
+const captionHtml = (caption) => (caption ? `<span class="file-caption">${inline(caption)}</span>` : "");
+
+function fileHeader(file, caption, label) {
+  return `<div class="file-header">${labelHtml(label)}<span class="file-path">${esc(file)}</span>${captionHtml(caption)}</div>`;
+}
+
+// 1列にまとめた before/after の見出し。ファイルが2つ以上ある側は、表の中の "file" の行に出すのでここには出さない。
+function mergedHeader(before, after) {
+  const [b, a] = [before[0], after[0]];
+  if (before.length === 1 && after.length === 1 && b.file === a.file) {
+    const captions = b.caption === a.caption
+      ? captionHtml(a.caption)
+      : [[b, BEFORE_LABEL], [a, AFTER_LABEL]].map(([f, label]) => (f.caption ? `<span>${labelHtml(label)} ${captionHtml(f.caption)}</span>` : "")).join("");
+    return `<div class="file-header"><span class="file-path">${esc(a.file)}</span>${captions}</div>`;
+  }
+  return [[before, BEFORE_LABEL], [after, AFTER_LABEL]]
+    .map(([files, label]) => (files.length === 1 ? fileHeader(files[0].file, files[0].caption, label) : "")).join("");
+}
+
 function fileBox(file, caption, body, label) {
-  const head = `${label ? `<span class="file-label ${label.tone}">${esc(label.text)}</span>` : ""}<span class="file-path">${esc(file)}</span>${caption ? `<span class="file-caption">${inline(caption)}</span>` : ""}`;
-  return `<div class="file"><div class="file-header">${head}</div>${body}</div>`;
+  return `<div class="file">${fileHeader(file, caption, label)}${body}</div>`;
 }
 
 // 省いた行のある "@@" の行は、押すとその区間の省いた行を開閉できるようにする。
@@ -459,6 +554,7 @@ function inlineDiffTrs(rows, ws) {
   return rows.flatMap((r) => {
     if (r.type === "omitted") return inlineDiffTrs(omittedRows(r, ws), ws).map((tr) => hideRow(tr, r.id));
     if (r.type === "hunk") return `<tr ${hunkAttrs(r)}><td class="ln"></td><td class="ln"></td><td class="sign"></td><td class="code">${esc(r.text)}</td></tr>`;
+    if (r.type === "file") return `<tr class="file-start"><td colspan="4">${fileHeader(r.f.file, r.f.caption, r.label)}</td></tr>`;
     if (r.type === "note") return `<tr class="note"><td class="ln"></td><td class="ln"></td><td class="sign"></td><td class="code">${noteHtml(r)}</td></tr>`;
     return `<tr class="${r.type}"><td class="ln">${r.type === "add" ? "" : r.oldNo ?? ""}</td><td class="ln">${r.type === "del" ? "" : r.newNo ?? ""}</td><td class="sign">${SIGN[r.type]}</td><td class="code">${codeHtml(r)}</td></tr>`;
   });
@@ -570,9 +666,11 @@ function makeRenderer(guide, highlighter, warnings) {
         const before = block.before.map((f) => ({ f, rows: codeRows(f, "base") }));
         const after = block.after.map((f) => ({ f, rows: codeRows(f, "head") }));
         const codeOnly = (files) => files.flatMap((x) => x.rows).filter((r) => r.type !== "note");
-        markBeforeAfter(codeOnly(before), codeOnly(after));
+        const segments = alignBeforeAfter(codeOnly(before), codeOnly(after));
+        markBeforeAfter(segments);
         const html = (files, side, label) => files.map(({ f, rows }) => fileBox(f.file, f.caption, codeTable(rows, side), label)).join("");
-        return `<div class="before-after"><div>${html(before, "base", { text: "変更前", tone: "del" })}</div><div>${html(after, "head", { text: "変更後", tone: "add" })}</div></div>`;
+        return `<div class="before-after split-view"><div>${html(before, "base", BEFORE_LABEL)}</div><div>${html(after, "head", AFTER_LABEL)}</div></div>`
+          + `<div class="file inline-view">${mergedHeader(block.before, block.after)}${inlineDiffTable(mergeBeforeAfter(before, after, segments), false)}</div>`;
       }
       case "text":
         return `<p>${inline(block.text)}</p>`;
@@ -630,8 +728,7 @@ table.map th { background: #f6f8fa; }
 table.diff { width: 100%; border-collapse: collapse; table-layout: fixed; font: 13px/20px ui-monospace, SFMono-Regular, Menlo, monospace; }
 body[data-view="split"] .inline-view, body[data-view="inline"] .split-view { display: none; }
 body[data-ws="hide"] .ws-show, body[data-ws="show"] .ws-hide { display: none; }
-.before-after { display: grid; gap: 0 16px; }
-body[data-view="split"] .before-after { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+.before-after { display: grid; gap: 0 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
 col.c-ln { width: 52px; }
 col.c-sign { width: 20px; }
 table.diff td { padding: 0 8px; vertical-align: top; }
@@ -651,6 +748,8 @@ tr.gap-toggle td { cursor: pointer; }
 tr.gap-toggle:hover td { background: #b6e3ff; }
 tr.gap-toggle td.code::before { content: "▸ "; }
 tr.gap-toggle[aria-expanded="true"] td.code::before { content: "▾ "; }
+table.diff tr.file-start td { padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", sans-serif; }
+tr:not(.file-start) + tr.file-start td { border-top: 1px solid #d1d9e0; }
 tr.note td { background: #fff8c5; }
 tr.note td.code { box-shadow: inset 3px 0 0 #d4a72c; }
 .ai-note { color: #1f2328; background: #ffe58a; border-radius: 3px; padding: 0 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
