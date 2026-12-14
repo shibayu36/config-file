@@ -42,6 +42,9 @@
 ## 私に向けて書く文章
 @~/.claude/skills/writing-for-shibayu36/SKILL.md
 
+## 図を作るとき
+人に説明するための図は、`visual-explanation` skillで伝えたい関係と形を決め、`visual-design-for-nondesigners` skillで見た目を整える。コードや仕組みの図では、`engineering-visuals` skillで図の種類と根拠も決める。
+
 ## コード調査をお願いするときの指針
 私からコード調査をお願いすることがある。その時はあなたに調査してもらいつつ、その妥当性を私も一緒にチェックしたい。
 そこでコード調査をするときは結論だけを報告するのではなく、その結論に至った調査プロセスおよび結論に対する重要な証拠も一緒に報告してほしい。
