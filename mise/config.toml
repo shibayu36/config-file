@@ -87,7 +87,6 @@ adopt = true
 "brew-cask:dropbox" = "latest"
 "brew-cask:ghostty" = "latest"
 "brew-cask:font-hack-nerd-font" = "latest"
-"brew-cask:jordanbaird-ice@beta" = "latest"
 "brew-cask:karabiner-elements" = "latest"
 "brew-cask:obsidian" = "latest"
 "brew-cask:raycast" = "latest"
@@ -95,6 +94,7 @@ adopt = true
 "brew-cask:slack" = "latest"
 "brew-cask:snapzy" = "latest"
 "brew-cask:spotify" = "latest"
+"brew-cask:thaw" = "latest"
 "brew-cask:xbar" = "latest"
 
 # App Store
