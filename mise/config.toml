@@ -173,6 +173,9 @@ NSAutomaticSpellingCorrectionEnabled = false
 "com.apple.swipescrolldirection" = false
 # 「ページ間をスワイプ」をOFFにし、2本指の左右スワイプで戻る・進むが発火しないようにする
 AppleEnableSwipeNavigateWithScrolls = false
+# Ctrl+Cmdを押しながらドラッグすると、ウィンドウのどこを掴んでも移動できるようにする。
+# Tomato 2のブレークタイマーのような、普通には動かせないウィンドウを動かすため。Apple非公開の設定なので、macOSの更新で効かなくなりうる
+NSWindowShouldDragOnGesture = true
 
 # Ctrl+Spaceの「前の入力ソースを選択」を無効化し、エディタ側のCtrl+Spaceを使えるようにする。入力ソースの切り替えはKarabinerの英数/かなキーで行う
 [[bootstrap.macos.defaults_entries]]
