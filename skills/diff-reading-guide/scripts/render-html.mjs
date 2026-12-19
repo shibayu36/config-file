@@ -550,6 +550,10 @@ const hunkAttrs = (r) => (r.gapId ? `class="hunk gap-toggle" data-gap="${r.gapId
 const omittedRows = (r, ws) => (ws ? r.wsRows : r.rows);
 const hideRow = (tr, id) => tr.replace(/^<tr/, `<tr hidden data-gap-row="${id}"`);
 
+// 行番号の列の幅は、表の中で一番大きい行番号の桁数に合わせる。押すと開く省いた行も数える。
+const maxLineNo = (rows) => rows.reduce((max, r) => Math.max(max, r.type === "omitted" ? maxLineNo(r.rows) : Math.max(r.oldNo ?? 0, r.newNo ?? 0)), 0);
+const lineNoCol = (rows) => `<col class="c-ln" style="--digits:${String(maxLineNo(rows)).length}">`;
+
 function inlineDiffTrs(rows, ws) {
   return rows.flatMap((r) => {
     if (r.type === "omitted") return inlineDiffTrs(omittedRows(r, ws), ws).map((tr) => hideRow(tr, r.id));
@@ -561,7 +565,8 @@ function inlineDiffTrs(rows, ws) {
 }
 
 function inlineDiffTable(rows, ws) {
-  return `<table class="diff inline-view"><colgroup><col class="c-ln"><col class="c-ln"><col class="c-sign"><col></colgroup>${inlineDiffTrs(rows, ws).join("")}</table>`;
+  const ln = lineNoCol(rows);
+  return `<table class="diff inline-view"><colgroup>${ln}${ln}<col class="c-sign"><col></colgroup>${inlineDiffTrs(rows, ws).join("")}</table>`;
 }
 
 function splitDiffTrs(rows, ws) {
@@ -583,7 +588,8 @@ function splitDiffTrs(rows, ws) {
 }
 
 function splitDiffTable(rows, ws) {
-  return `<table class="diff split-view"><colgroup><col class="c-ln"><col><col class="c-ln"><col></colgroup>${splitDiffTrs(rows, ws).join("")}</table>`;
+  const ln = lineNoCol(rows);
+  return `<table class="diff split-view"><colgroup>${ln}<col>${ln}<col></colgroup>${splitDiffTrs(rows, ws).join("")}</table>`;
 }
 
 // 行に tone（"del" / "add"）が付いていれば、diffの削除・追加と同じ色で塗る。
@@ -591,7 +597,7 @@ function codeTable(rows, side) {
   const trs = rows.map((r) => r.type === "note"
     ? `<tr class="note"><td class="ln"></td><td class="code">${noteHtml(r)}</td></tr>`
     : `<tr class="${r.tone ?? "ctx"}"><td class="ln">${(side === "base" ? r.oldNo : r.newNo) ?? ""}</td><td class="code">${codeHtml(r)}</td></tr>`);
-  return `<table class="diff"><colgroup><col class="c-ln"><col></colgroup>${trs.join("")}</table>`;
+  return `<table class="diff"><colgroup>${lineNoCol(rows)}<col></colgroup>${trs.join("")}</table>`;
 }
 
 const figureHtml = (lines) => (lines ? `<figure class="fig">${lines.join("\n")}</figure>` : "");
@@ -729,7 +735,7 @@ table.diff { width: 100%; border-collapse: collapse; table-layout: fixed; font: 
 body[data-view="split"] .inline-view, body[data-view="inline"] .split-view { display: none; }
 body[data-ws="hide"] .ws-show, body[data-ws="show"] .ws-hide { display: none; }
 .before-after { display: grid; gap: 0 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
-col.c-ln { width: 52px; }
+col.c-ln { width: calc(var(--digits) * 1ch + 16px); }
 col.c-sign { width: 20px; }
 table.diff td { padding: 0 8px; vertical-align: top; }
 td.ln { color: #59636e; text-align: right; user-select: none; font-size: 12px; }
