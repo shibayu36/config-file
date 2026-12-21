@@ -28,6 +28,7 @@
   "title": "<何のための変更かを1行>",
   "base": "<PRの分岐元のcommit>",
   "head": "<PRのheadのcommit>",
+  "pr": { "url": "<PRのURL>", "title": "<org/repo#番号 PRのタイトル>", "body": ["<PR本文のHTML>"] },
   "map": { "figure": ["<単位どうしの関係の図>"] },
   "omittedFiles": ["<載せなかったファイルのパス>"],
   "checksSource": "<動作確認の出どころ。例: PR 本文の「動作確認」から。>",
@@ -50,10 +51,11 @@
 }
 ```
 
-- `why`・`figure`・`tests`・`notes`・`omittedFiles`・`checksSource`・`tests.groups[].title`は、無ければ項目ごと省く
+- `pr`・`pr.body`・`why`・`figure`・`tests`・`notes`・`omittedFiles`・`checksSource`・`tests.groups[].title`は、無ければ項目ごと省く
+- `pr.body`は、PR本文を簡単なHTMLにし、1行を1要素にした配列で書く。見出しは`<h3>`以下にし、画像は画像へのリンクにする。Mermaidなど描画できない物は`<pre>`で原文のまま載せる
 - 地図の表は、スクリプトが各単位の`title`と`nature`から作る。`omittedFiles`が空なら「なし」、`checks`が空なら「記載なし」と出す
 - ファイルのパスは、リポジトリのルートから書く
-- 文章の中で使える書式は`` `コード` ``だけ。箇条書きは配列にし、入れ子は`{ "text", "items" }`にする
+- `pr.body`と図のほかは、文章の中で使える書式は`` `コード` ``だけ。箇条書きは配列にし、入れ子は`{ "text", "items" }`にする
 
 ### ブロック
 

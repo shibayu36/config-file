@@ -26,6 +26,8 @@ const LANG_BY_EXT = {
 };
 // 図のHTMLが外部を読み込んでいないかを見る。1ファイルで完結させるため。
 const EXTERNAL_REF = /\b(src|href)\s*=|@import|url\(\s*['"]?\s*(https?:|\/\/)/i;
+// PR本文にはリンクや、srcという文字を含むコードが載るので、読み込みを起こすタグだけを見る。
+const LOADING_TAG = /<(script|style|link|iframe)\b|<[a-z][^>]*\s(src|srcset)\s*=/i;
 
 // ---- データの検査 ----
 
@@ -93,6 +95,14 @@ function validate(guide) {
   if (!isStr(guide.title)) err("title", "文字列が必要");
   if (!isStr(guide.base)) err("base", "commitが必要");
   if (!isStr(guide.head)) err("head", "commitが必要");
+  if (guide.pr !== undefined) {
+    if (!/^https?:\/\//.test(guide.pr?.url)) err("pr.url", "PRのURLが必要");
+    if (!isStr(guide.pr?.title)) err("pr.title", "文字列が必要");
+    if (guide.pr?.body !== undefined) {
+      strArray(guide.pr.body, "pr.body");
+      if (Array.isArray(guide.pr.body) && LOADING_TAG.test(guide.pr.body.join("\n"))) err("pr.body", "外部を読み込むタグ（src= / <script> / <style> / <link> / <iframe>）は使えない。画像はリンクにする");
+    }
+  }
   figure(guide.map?.figure, "map.figure");
   strArray(guide.omittedFiles ?? [], "omittedFiles");
   items(guide.checks ?? [], "checks");
@@ -707,6 +717,12 @@ p, ul { margin: 8px 0; }
 ul { padding-left: 1.5em; }
 p code, li code, td code, .file-caption code { padding: 1px 5px; border-radius: 4px; background: #eff1f3; font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .label { font-weight: 600; }
+.pr-body { overflow-wrap: anywhere; }
+.pr-body pre { padding: 12px; border-radius: 6px; background: #f6f8fa; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-x: auto; }
+.pr-body pre code { padding: 0; background: none; font: inherit; }
+.pr-body blockquote { margin: 8px 0; padding-left: 12px; border-left: 3px solid #d1d9e0; color: #59636e; }
+.pr-body table { border-collapse: collapse; }
+.pr-body th, .pr-body td { padding: 4px 12px; border: 1px solid #d1d9e0; text-align: left; }
 .toolbar { position: sticky; top: 0; z-index: 2; display: flex; justify-content: flex-end; align-items: center; gap: 16px; padding: 8px 0; background: #fff; }
 .toolbar label { display: flex; align-items: center; gap: 4px; font-size: 13px; cursor: pointer; }
 .toolbar .view-switch { display: flex; }
@@ -840,7 +856,13 @@ function render(guide, renderBlock) {
   const mapRows = guide.units.map((u, i) => `<tr><td>${i + 1}</td><td><a href="#unit-${i + 1}">${inline(u.title)}</a></td><td>${inline(u.nature)}</td></tr>`).join("");
   const omitted = guide.omittedFiles?.length ? guide.omittedFiles.map((f) => `<code>${esc(f)}</code>`).join("、") : "なし";
   const checks = guide.checks?.length ? itemsHtml(guide.checks) : "<p>記載なし</p>";
+  const prLink = guide.pr ? `<p class="meta">PR: <a href="${esc(guide.pr.url)}" target="_blank" rel="noopener">${esc(guide.pr.title)}</a></p>` : "";
+  const prBody = guide.pr?.body?.length ? `<section id="pr">
+<h2>PRの説明</h2>
+<div class="pr-body">${guide.pr.body.join("\n")}</div>
+</section>` : "";
   const tocItems = [
+    ...(prBody ? [`<li><a href="#pr">PRの説明</a></li>`] : []),
     `<li><a href="#map">地図</a></li>`,
     `<li><a href="#checks">動作確認したこと</a></li>`,
     ...guide.units.map((u, i) => `<li><a href="#unit-${i + 1}">${i + 1}. ${inline(u.title)}</a></li>`),
@@ -872,8 +894,9 @@ ${SVG_DEFS}
 <nav class="toc"><button id="toc-close" class="toc-button" title="目次を閉じる" aria-label="目次を閉じる">«</button><ol>${tocItems}</ol></nav>
 <main>
 <h1>${inline(guide.title)}</h1>
-<p class="meta">base <code>${esc(guide.base)}</code> → head <code>${esc(guide.head)}</code></p>
+${prLink}
 <div class="toolbar"><label><input type="checkbox" id="ws-toggle" checked>空白の変更を隠す</label><div class="view-switch"><button data-view="inline">Inline</button><button data-view="split">Split</button></div></div>
+${prBody}
 <section id="map">
 <h2>地図</h2>
 <table class="map"><tr><th>#</th><th>読む単位</th><th>性質</th></tr>${mapRows}</table>
