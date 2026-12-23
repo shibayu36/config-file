@@ -84,9 +84,10 @@
   "commentTranslate.targetLanguage": "ja",
   "cursor.chat.alwaysSearchWeb": true,
   "cursor.cpp.disabledLanguages": [
+    "markdown",
     "plaintext",
     "scminput",
-    "magit"
+    "yaml"
   ],
   "customizeUI.stylesheet": {
     ".quick-input-widget": "width: 1000px !important; left: calc(50% - 200px);"
@@ -353,5 +354,7 @@
     "sound": "auto"
   },
   "python.defaultInterpreterPath": "/Library/Developer/CommandLineTools/usr/bin/python3",
-  "git.openRepositoryInParentFolders": "always"
+  "git.openRepositoryInParentFolders": "always",
+  "cursor.composer.queueMessageDefaultBehavior": "steer",
+  "cursor.composer.queueManualSendBehavior2": "steer"
 }
