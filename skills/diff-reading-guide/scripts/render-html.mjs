@@ -8,6 +8,7 @@ import { execFileSync } from "node:child_process";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { diffRows } from "./diff-rows.mjs";
+import { focusLines, makeGithubLinker } from "./github-link.mjs";
 import { lineKey, reflow } from "./reflow.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -569,8 +570,11 @@ const AFTER_LABEL = { text: "変更後", tone: "add" };
 const labelHtml = (label) => (label ? `<span class="file-label ${label.tone}">${esc(label.text)}</span>` : "");
 const captionHtml = (caption) => (caption ? `<span class="file-caption">${inline(caption)}</span>` : "");
 
-function fileHeader(file, caption, label) {
-  return `<div class="file-header">${labelHtml(label)}<span class="file-path">${esc(file)}</span>${captionHtml(caption)}</div>`;
+// f は { file, caption, href }。href は、GitHub で開けない時は null。
+const pathHtml = (f) => `<span class="file-path">${f.href ? `<a href="${esc(f.href)}" target="_blank" rel="noopener" title="GitHubで開く">${esc(f.file)}</a>` : esc(f.file)}</span>`;
+
+function fileHeader(f, label) {
+  return `<div class="file-header">${labelHtml(label)}${pathHtml(f)}${captionHtml(f.caption)}</div>`;
 }
 
 // 1列にまとめた before/after の見出し。ファイルが2つ以上ある側は、表の中の "file" の行に出すのでここには出さない。
@@ -580,14 +584,14 @@ function mergedHeader(before, after) {
     const captions = b.caption === a.caption
       ? captionHtml(a.caption)
       : [[b, BEFORE_LABEL], [a, AFTER_LABEL]].map(([f, label]) => (f.caption ? `<span>${labelHtml(label)} ${captionHtml(f.caption)}</span>` : "")).join("");
-    return `<div class="file-header"><span class="file-path">${esc(a.file)}</span>${captions}</div>`;
+    return `<div class="file-header">${pathHtml(a)}${captions}</div>`;
   }
   return [[before, BEFORE_LABEL], [after, AFTER_LABEL]]
-    .map(([files, label]) => (files.length === 1 ? fileHeader(files[0].file, files[0].caption, label) : "")).join("");
+    .map(([files, label]) => (files.length === 1 ? fileHeader(files[0], label) : "")).join("");
 }
 
-function fileBox(file, caption, body, label) {
-  return `<div class="file">${fileHeader(file, caption, label)}${body}</div>`;
+function fileBox(f, body, label) {
+  return `<div class="file">${fileHeader(f, label)}${body}</div>`;
 }
 
 // 省いた行のある "@@" の行は、押すとその区間の省いた行を開閉できるようにする。
@@ -604,7 +608,7 @@ function inlineDiffTrs(rows, ws) {
   return rows.flatMap((r) => {
     if (r.type === "omitted") return inlineDiffTrs(omittedRows(r, ws), ws).map((tr) => hideRow(tr, r.id));
     if (r.type === "hunk") return `<tr ${hunkAttrs(r)}><td class="ln"></td><td class="ln"></td><td class="sign"></td><td class="code">${esc(r.text)}</td></tr>`;
-    if (r.type === "file") return `<tr class="file-start"><td colspan="4">${fileHeader(r.f.file, r.f.caption, r.label)}</td></tr>`;
+    if (r.type === "file") return `<tr class="file-start"><td colspan="4">${fileHeader(r.f, r.label)}</td></tr>`;
     if (r.type === "note") return `<tr class="note"><td class="ln"></td><td class="ln"></td><td class="sign"></td><td class="code">${noteHtml(r)}</td></tr>`;
     return `<tr class="${r.type}"><td class="ln">${r.type === "add" ? "" : oldNoText(r)}</td><td class="ln">${r.type === "del" ? "" : r.newNo ?? ""}</td><td class="sign">${SIGN[r.type]}</td><td class="code">${codeHtml(r)}</td></tr>`;
   });
@@ -683,6 +687,15 @@ function makeRenderer(guide, highlighter, warnings) {
   };
   let gapCount = 0;
 
+  const githubUrl = makeGithubLinker(guide.pr?.url);
+  const linked = (f, side, lines) => ({ ...f, href: sources(f.file)[side].lines.length > 0 ? githubUrl(guide[side], f.file, lines) : null });
+  // 変更後のファイルを開く。消したファイルだけは変更前を開く。
+  const linkedDiff = (block, shown, omitted) => {
+    const side = sources(block.file).head.lines.length > 0 ? "head" : "base";
+    const no = side === "head" ? "newNo" : "oldNo";
+    return linked(block, side, focusLines(shown, no) ?? focusLines(omitted.flatMap((r) => r.rows), no));
+  };
+
   const codeRows = (f, side) => {
     const rows = parseCodeLines(f.lines);
     matchRows(rows, sources(f.file), side, f.file, warnings, tokenizer(f.file));
@@ -708,11 +721,12 @@ function makeRenderer(guide, highlighter, warnings) {
         const body = wsHidden || omitted.some((r) => r.wsRows !== r.rows)
           ? `<div class="ws-show">${tables(rows, false)}</div><div class="ws-hide">${tables(wsHidden ?? rows, true)}</div>`
           : tables(rows, false);
-        return fileBox(block.file, block.caption, body);
+        return fileBox(linkedDiff(block, shown, omitted), body);
       }
       case "code": {
         const side = block.ref ?? "head";
-        return fileBox(block.file, block.caption, codeTable(codeRows(block, side), side));
+        const rows = codeRows(block, side);
+        return fileBox(linked(block, side, focusLines(rows, side === "base" ? "oldNo" : "newNo")), codeTable(rows, side));
       }
       case "beforeAfter": {
         const before = block.before.map((f) => ({ f, rows: codeRows(f, "base") }));
@@ -720,9 +734,11 @@ function makeRenderer(guide, highlighter, warnings) {
         const codeOnly = (files) => files.flatMap((x) => x.rows).filter((r) => r.type !== "note");
         const segments = alignBeforeAfter(codeOnly(before), codeOnly(after));
         markBeforeAfter(segments);
-        const html = (files, side, label) => files.map(({ f, rows }) => fileBox(f.file, f.caption, codeTable(rows, side), label)).join("");
+        for (const x of before) x.f = linked(x.f, "base", focusLines(x.rows, "oldNo"));
+        for (const x of after) x.f = linked(x.f, "head", focusLines(x.rows, "newNo"));
+        const html = (files, side, label) => files.map(({ f, rows }) => fileBox(f, codeTable(rows, side), label)).join("");
         return `<div class="before-after split-view"><div>${html(before, "base", BEFORE_LABEL)}</div><div>${html(after, "head", AFTER_LABEL)}</div></div>`
-          + `<div class="file inline-view">${mergedHeader(block.before, block.after)}${inlineDiffTable(mergeBeforeAfter(before, after, segments), false)}</div>`;
+          + `<div class="file inline-view">${mergedHeader(before.map((x) => x.f), after.map((x) => x.f))}${inlineDiffTable(mergeBeforeAfter(before, after, segments), false)}</div>`;
       }
       case "text":
         return `<p>${inline(block.text)}</p>`;
@@ -779,6 +795,8 @@ table.map th { background: #f6f8fa; }
 .file { margin: 12px 0; border: 1px solid #d1d9e0; border-radius: 6px; overflow: hidden; }
 .file-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 6px 12px; background: #f6f8fa; border-bottom: 1px solid #d1d9e0; font-size: 13px; }
 .file-path { font: 600 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.file-path a { color: inherit; text-decoration: none; }
+.file-path a:hover { color: #0969da; text-decoration: underline; }
 .file-label { padding: 0 8px; border-radius: 10px; font-size: 12px; font-weight: 600; }
 .file-label.del { color: #82071e; background: #ffcecb; }
 .file-label.add { color: #116329; background: #aceebb; }
