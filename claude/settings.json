@@ -289,7 +289,6 @@
       "autoCompactWindow": 1000000
     }
   },
-  "advisorModel": "fable",
   "plansDirectory": "./tmp/plans",
   "tui": "fullscreen",
   "voice": {
