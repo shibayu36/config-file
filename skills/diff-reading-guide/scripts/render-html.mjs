@@ -8,6 +8,7 @@ import { execFileSync } from "node:child_process";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { diffRows } from "./diff-rows.mjs";
+import { lineKey, reflow } from "./reflow.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const { createHighlighter, THEME } = await import(join(here, "../vendor/highlight.mjs"));
@@ -304,14 +305,16 @@ function wordDiff(a, b) {
 }
 
 // 連続する削除の行と、その直後の追加の行を、上から順に組にする。
+// 並べ直した行は、同じ unit を持つ行だけで組にする。
 function changeGroups(rows, onGroup) {
   let i = 0;
   while (i < rows.length) {
     if (rows[i].type !== "del" && rows[i].type !== "add") { onGroup(null, rows[i]); i++; continue; }
+    const { unit } = rows[i];
     const dels = [];
-    while (i < rows.length && rows[i].type === "del") dels.push(rows[i++]);
+    while (rows[i]?.type === "del" && rows[i].unit === unit) dels.push(rows[i++]);
     const adds = [];
-    while (i < rows.length && rows[i].type === "add") adds.push(rows[i++]);
+    while (rows[i]?.type === "add" && rows[i].unit === unit) adds.push(rows[i++]);
     onGroup({ dels, adds });
   }
 }
@@ -433,57 +436,83 @@ function mergeBeforeAfter(before, after, segments) {
 
 function applyWordDiff(rows, diff = wordDiff) {
   changeGroups(rows, (g) => {
-    if (!g) return;
+    if (!g || (g.dels[0] ?? g.adds[0]).unit !== undefined) return;
     for (let k = 0; k < Math.min(g.dels.length, g.adds.length); k++) {
       [g.dels[k].ranges, g.adds[k].ranges] = diff(g.dels[k].code, g.adds[k].code);
     }
   });
 }
 
-// GitHub の w=1（git diff -w）のように、空白を除くと同じになる削除と追加の行を、変更の無い行にした rows を返す。
-// 組にするのは、連続する削除の行とその直後の追加の行の中だけ。組にできる行が無ければ null を返す。
+// 空白と改行の違いを隠した rows を返す。隠せる違いが無ければ null を返す。
+// GitHub の w=1（git diff -w）のように、空白を除くと同じになる削除と追加の行を、変更の無い行にする。
+// 残った行のうち、改行の入れ替えを含む塊は、変更前を変更後の改行位置に並べ直す。
+// 組にするのは、連続する削除の行とその直後の追加の行の中だけ。
 // 残った削除と追加の行の単語の差分も、字下げの違いは塗らない。
 // 変更の無い行にした行は、split の左側に変更前の行（left）を出せるよう両方を持つ。
-function hideWhitespaceChanges(rows) {
-  const key = (r) => r.code.replace(/\s+/g, "");
+function hideWhitespaceChanges(rows, lang) {
   const fresh = (r) => ({ ...r, ranges: undefined });
   const out = [];
   let collapsed = false;
+  let units = 0;
   changeGroups(rows, (g, r) => {
     if (!g) { out.push(r); return; }
-    const { dels, adds } = g;
-    const dp = Array.from({ length: dels.length + 1 }, () => new Uint16Array(adds.length + 1));
-    for (let i = dels.length - 1; i >= 0; i--) {
-      for (let j = adds.length - 1; j >= 0; j--) {
-        dp[i][j] = key(dels[i]) === key(adds[j]) ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    for (const block of splitByWords(alignLines(g.dels, g.adds, lang))) {
+      const reflowed = block.anchor ? null : reflow(block.segments.flatMap((s) => s.dels), block.segments.flatMap((s) => s.adds), lang, () => ++units);
+      if (reflowed) {
+        out.push(...reflowed);
+        collapsed = true;
+        continue;
       }
-    }
-    let pendingDels = [];
-    let pendingAdds = [];
-    const flush = () => {
-      out.push(...pendingDels.map(fresh), ...pendingAdds.map(fresh));
-      pendingDels = [];
-      pendingAdds = [];
-    };
-    let i = 0;
-    let j = 0;
-    while (i < dels.length && j < adds.length) {
-      if (key(dels[i]) === key(adds[j])) {
-        flush();
-        const d = dels[i++];
-        const a = adds[j++];
+      for (const { same, dels, adds } of block.segments) {
+        if (!same) { out.push(...dels.map(fresh), ...adds.map(fresh)); continue; }
+        const [d] = dels;
+        const [a] = adds;
         out.push({ type: "ctx", code: a.code, tokens: a.tokens, note: a.note ?? d.note, oldNo: d.oldNo, newNo: a.newNo, left: fresh(d) });
         collapsed = true;
-      } else if (dp[i + 1][j] >= dp[i][j + 1]) pendingDels.push(dels[i++]);
-      else pendingAdds.push(adds[j++]);
+      }
     }
-    pendingDels.push(...dels.slice(i));
-    pendingAdds.push(...adds.slice(j));
-    flush();
   });
   if (!collapsed) return null;
   applyWordDiff(out, wordDiffIgnoringIndent);
   return out;
+}
+
+// 削除と追加の行を、空白を除くと同じになる行の組（same）と、その間の残りに分け、順に並べて返す。
+function alignLines(dels, adds, lang) {
+  const x = dels.map((r) => lineKey(r, lang));
+  const y = adds.map((r) => lineKey(r, lang));
+  const dp = Array.from({ length: x.length + 1 }, () => new Uint16Array(y.length + 1));
+  for (let i = x.length - 1; i >= 0; i--) {
+    for (let j = y.length - 1; j >= 0; j--) {
+      dp[i][j] = x[i] === y[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const segments = [];
+  const rest = () => {
+    if (!segments.length || segments.at(-1).same) segments.push({ same: false, dels: [], adds: [] });
+    return segments.at(-1);
+  };
+  let i = 0;
+  let j = 0;
+  while (i < x.length && j < y.length) {
+    if (x[i] === y[j]) segments.push({ same: true, dels: [dels[i++]], adds: [adds[j++]] });
+    else if (dp[i + 1][j] >= dp[i][j + 1]) rest().dels.push(dels[i++]);
+    else rest().adds.push(adds[j++]);
+  }
+  if (i < x.length) rest().dels.push(...dels.slice(i));
+  if (j < y.length) rest().adds.push(...adds.slice(j));
+  return segments;
+}
+
+// 単語のある同じ行（anchor）で区切る。閉じ括弧だけの行は偶然一致しやすいので、区切りにせず前後とまとめる。
+function splitByWords(segments) {
+  const blocks = [];
+  for (const s of segments) {
+    const anchor = s.same && /[\p{L}\p{N}_]/u.test(s.adds[0].code);
+    if (anchor || !blocks.length || blocks.at(-1).anchor) blocks.push({ anchor, segments: [s] });
+    else blocks.at(-1).segments.push(s);
+  }
+  return blocks;
 }
 
 // ---- HTML の部品 ----
@@ -498,13 +527,17 @@ function itemsHtml(list) {
   return `<ul>${list.map(li).join("")}</ul>`;
 }
 
+const BREAK_MARK = `<span class="nl" title="変更前はここで改行"></span>`;
+
 function codeHtml(row) {
   const tokens = row.tokens ?? [{ content: row.code }];
   const ranges = row.ranges ?? [];
   let out = "";
+  const breaks = row.breaks ?? [];
   let pos = 0;
   for (const t of tokens) {
     const cuts = new Set([0, t.content.length]);
+    for (const b of breaks) if (b > pos && b < pos + t.content.length) cuts.add(b - pos);
     for (const [s, e] of ranges) {
       if (s > pos && s < pos + t.content.length) cuts.add(s - pos);
       if (e > pos && e < pos + t.content.length) cuts.add(e - pos);
@@ -513,6 +546,7 @@ function codeHtml(row) {
     for (let k = 0; k < sorted.length - 1; k++) {
       const piece = t.content.slice(sorted[k], sorted[k + 1]);
       const at = pos + sorted[k];
+      if (breaks.includes(at)) out += BREAK_MARK;
       const changed = ranges.some(([s, e]) => at >= s && at < e);
       const style = t.color ? ` style="color:${t.color}${t.fontStyle & 1 ? ";font-style:italic" : ""}"` : "";
       const span = `<span${style}>${esc(piece)}</span>`;
@@ -524,6 +558,8 @@ function codeHtml(row) {
   return out;
 }
 
+// 並べ直した行は、変更前の複数の行にまたがることがある。
+const oldNoText = (r) => (r.oldNoEnd ? `${r.oldNo}-${r.oldNoEnd}` : String(r.oldNo ?? ""));
 const noteHtml = (row) => `<span class="ai-note">${esc(row.note)}</span>`;
 const SIGN = { add: "+", del: "-", ctx: " " };
 
@@ -560,9 +596,9 @@ const hunkAttrs = (r) => (r.gapId ? `class="hunk gap-toggle" data-gap="${r.gapId
 const omittedRows = (r, ws) => (ws ? r.wsRows : r.rows);
 const hideRow = (tr, id) => tr.replace(/^<tr/, `<tr hidden data-gap-row="${id}"`);
 
-// 行番号の列の幅は、表の中で一番大きい行番号の桁数に合わせる。押すと開く省いた行も数える。
-const maxLineNo = (rows) => rows.reduce((max, r) => Math.max(max, r.type === "omitted" ? maxLineNo(r.rows) : Math.max(r.oldNo ?? 0, r.newNo ?? 0)), 0);
-const lineNoCol = (rows) => `<col class="c-ln" style="--digits:${String(maxLineNo(rows)).length}">`;
+// 行番号の列の幅は、表の中で一番長い行番号の文字数に合わせる。押すと開く省いた行も数える。
+const lineNoChars = (rows, ws) => rows.reduce((max, r) => Math.max(max, r.type === "omitted" ? lineNoChars(omittedRows(r, ws), ws) : Math.max(oldNoText(r).length, String(r.newNo ?? "").length)), 1);
+const lineNoCol = (rows, ws) => `<col class="c-ln" style="--digits:${lineNoChars(rows, ws)}">`;
 
 function inlineDiffTrs(rows, ws) {
   return rows.flatMap((r) => {
@@ -570,19 +606,19 @@ function inlineDiffTrs(rows, ws) {
     if (r.type === "hunk") return `<tr ${hunkAttrs(r)}><td class="ln"></td><td class="ln"></td><td class="sign"></td><td class="code">${esc(r.text)}</td></tr>`;
     if (r.type === "file") return `<tr class="file-start"><td colspan="4">${fileHeader(r.f.file, r.f.caption, r.label)}</td></tr>`;
     if (r.type === "note") return `<tr class="note"><td class="ln"></td><td class="ln"></td><td class="sign"></td><td class="code">${noteHtml(r)}</td></tr>`;
-    return `<tr class="${r.type}"><td class="ln">${r.type === "add" ? "" : r.oldNo ?? ""}</td><td class="ln">${r.type === "del" ? "" : r.newNo ?? ""}</td><td class="sign">${SIGN[r.type]}</td><td class="code">${codeHtml(r)}</td></tr>`;
+    return `<tr class="${r.type}"><td class="ln">${r.type === "add" ? "" : oldNoText(r)}</td><td class="ln">${r.type === "del" ? "" : r.newNo ?? ""}</td><td class="sign">${SIGN[r.type]}</td><td class="code">${codeHtml(r)}</td></tr>`;
   });
 }
 
 function inlineDiffTable(rows, ws) {
-  const ln = lineNoCol(rows);
+  const ln = lineNoCol(rows, ws);
   return `<table class="diff inline-view"><colgroup>${ln}${ln}<col class="c-sign"><col></colgroup>${inlineDiffTrs(rows, ws).join("")}</table>`;
 }
 
 function splitDiffTrs(rows, ws) {
   const cell = (r, kind) => {
     if (!r) return `<td class="ln empty"></td><td class="code empty"></td>`;
-    const no = kind === "old" || kind === "del" ? r.oldNo : r.newNo;
+    const no = kind === "old" || kind === "del" ? oldNoText(r) : r.newNo;
     return `<td class="ln ${kind}">${no ?? ""}</td><td class="code ${kind}">${codeHtml(r)}</td>`;
   };
   const trs = [];
@@ -598,7 +634,7 @@ function splitDiffTrs(rows, ws) {
 }
 
 function splitDiffTable(rows, ws) {
-  const ln = lineNoCol(rows);
+  const ln = lineNoCol(rows, ws);
   return `<table class="diff split-view"><colgroup>${ln}<col>${ln}<col></colgroup>${splitDiffTrs(rows, ws).join("")}</table>`;
 }
 
@@ -665,10 +701,10 @@ function makeRenderer(guide, highlighter, warnings) {
         const omitted = rows.filter((r) => r.type === "omitted");
         for (const r of omitted) {
           applyWordDiff(r.rows);
-          r.wsRows = hideWhitespaceChanges(r.rows) ?? r.rows;
+          r.wsRows = hideWhitespaceChanges(r.rows, langOf(block.file)) ?? r.rows;
         }
         const tables = (rs, ws) => inlineDiffTable(rs, ws) + splitDiffTable(rs, ws);
-        const wsHidden = hideWhitespaceChanges(rows);
+        const wsHidden = hideWhitespaceChanges(rows, langOf(block.file));
         const body = wsHidden || omitted.some((r) => r.wsRows !== r.rows)
           ? `<div class="ws-show">${tables(rows, false)}</div><div class="ws-hide">${tables(wsHidden ?? rows, true)}</div>`
           : tables(rows, false);
@@ -765,6 +801,7 @@ tr.del td.ln, td.ln.del { background: #ffd7d5; }
 td.empty { background: #f6f8fa; }
 td.add .wd, tr.add .wd { background: #abf2bc; border-radius: 2px; }
 td.del .wd, tr.del .wd { background: rgba(255, 129, 130, 0.4); border-radius: 2px; }
+.nl::before { content: "↵"; padding: 0 3px; color: #59636e; font-size: 12px; }
 tr.hunk td { background: #ddf4ff; color: #59636e; }
 tr.gap-toggle td { cursor: pointer; }
 tr.gap-toggle:hover td { background: #b6e3ff; }
@@ -895,7 +932,7 @@ ${SVG_DEFS}
 <main>
 <h1>${inline(guide.title)}</h1>
 ${prLink}
-<div class="toolbar"><label><input type="checkbox" id="ws-toggle" checked>空白の変更を隠す</label><div class="view-switch"><button data-view="inline">Inline</button><button data-view="split">Split</button></div></div>
+<div class="toolbar"><label><input type="checkbox" id="ws-toggle" checked>空白と改行の変更を隠す</label><div class="view-switch"><button data-view="inline">Inline</button><button data-view="split">Split</button></div></div>
 ${prBody}
 <section id="map">
 <h2>地図</h2>
