@@ -113,6 +113,7 @@ function validate(guide) {
   (guide.units ?? []).forEach((unit, u) => {
     const at = `units[${u}]`;
     if (!isStr(unit.title)) err(`${at}.title`, "文字列が必要");
+    else if (/^\s*\d+[.．](?!\d)/.test(unit.title)) err(`${at}.title`, "先頭の番号は書かない。番号はスクリプトが付ける");
     if (!isStr(unit.nature)) err(`${at}.nature`, "変更の性質の文字列が必要");
     optStr(unit.why, `${at}.why`);
     optStr(unit.points, `${at}.points`);

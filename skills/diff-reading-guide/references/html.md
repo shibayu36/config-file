@@ -53,6 +53,7 @@
 
 - `pr`・`pr.body`・`why`・`figure`・`tests`・`notes`・`omittedFiles`・`checksSource`・`tests.groups[].title`は、無ければ項目ごと省く
 - `pr.body`は、PR本文を簡単なHTMLにし、1行を1要素にした配列で書く。見出しは`<h3>`以下にし、画像は画像へのリンクにする。Mermaidなど描画できない物は`<pre>`で原文のまま載せる
+- 単位の`title`に「2. 」のような番号を書かない。見出し・目次・地図の番号は、スクリプトが`units`の順に付ける
 - 地図の表は、スクリプトが各単位の`title`と`nature`から作る。`omittedFiles`が空なら「なし」、`checks`が空なら「記載なし」と出す
 - ファイルのパスは、リポジトリのルートから書く
 - `pr.body`と図のほかは、文章の中で使える書式は`` `コード` ``だけ。箇条書きは配列にし、入れ子は`{ "text", "items" }`にする
