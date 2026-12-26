@@ -39,19 +39,19 @@
       "nature": "<性質>",
       "why": "<なぜ>",
       "points": "<見るポイント>",
+      "decisions": ["<判断してほしいこと>", { "text": "<判断してほしいこと>", "items": ["<入れ子の項目>"] }],
       "figure": ["<図>"],
       "blocks": ["<ブロック>"],
       "tests": {
         "groups": [{ "title": "<テストファイルなど>", "items": ["<確かめている仕様>"] }],
         "blocks": ["<テストのブロック>"]
-      },
-      "notes": ["<特記>", { "text": "<特記>", "items": ["<入れ子の項目>"] }]
+      }
     }
   ]
 }
 ```
 
-- `pr`・`pr.body`・`why`・`figure`・`tests`・`notes`・`omittedFiles`・`checksSource`・`tests.groups[].title`は、無ければ項目ごと省く
+- `pr`・`pr.body`・`why`・`decisions`・`figure`・`tests`・`omittedFiles`・`checksSource`・`tests.groups[].title`は、無ければ項目ごと省く
 - `pr.body`は、PR本文を簡単なHTMLにし、1行を1要素にした配列で書く。見出しは`<h3>`以下にし、画像は画像へのリンクにする。Mermaidなど描画できない物は`<pre>`で原文のまま載せる
 - 単位の`title`に「2. 」のような番号を書かない。見出し・目次・地図の番号は、スクリプトが`units`の順に付ける
 - 地図の表は、スクリプトが各単位の`title`と`nature`から作る。`omittedFiles`が空なら「なし」、`checks`が空なら「記載なし」と出す

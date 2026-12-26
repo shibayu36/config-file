@@ -117,6 +117,7 @@ function validate(guide) {
     if (!isStr(unit.nature)) err(`${at}.nature`, "変更の性質の文字列が必要");
     optStr(unit.why, `${at}.why`);
     optStr(unit.points, `${at}.points`);
+    if (unit.decisions !== undefined) items(unit.decisions, `${at}.decisions`);
     figure(unit.figure, `${at}.figure`);
     blocks(unit.blocks, `${at}.blocks`);
     if (unit.tests !== undefined) {
@@ -124,7 +125,7 @@ function validate(guide) {
       else unit.tests.groups.forEach((g, i) => { optStr(g.title, `${at}.tests.groups[${i}].title`); items(g.items, `${at}.tests.groups[${i}].items`); });
       if (unit.tests.blocks !== undefined) blocks(unit.tests.blocks, `${at}.tests.blocks`);
     }
-    if (unit.notes !== undefined) items(unit.notes, `${at}.notes`);
+    if (unit.notes !== undefined) err(`${at}.notes`, "使えない項目。points・decisions か、コードの注釈に書く");
   });
   return errors;
 }
@@ -925,16 +926,16 @@ function render(guide, renderBlock) {
   ].join("");
   const units = guide.units.map((unit, i) => {
     const tests = unit.tests ? `<h3>テストが確かめていること</h3>${unit.tests.groups.map((g) => `${g.title ? `<p>${inline(g.title)}</p>` : ""}${itemsHtml(g.items)}`).join("")}${(unit.tests.blocks ?? []).map(renderBlock).join("")}` : "";
-    const notes = unit.notes?.length ? `<h3>特記</h3>${itemsHtml(unit.notes)}` : "";
+    const decisions = unit.decisions?.length ? `<p><span class="label">判断してほしいこと:</span></p>${itemsHtml(unit.decisions)}` : "";
     return `
 <section id="unit-${i + 1}">
 <h2>${i + 1}. ${inline(unit.title)}</h2>
 ${unit.why ? `<p><span class="label">なぜ:</span> ${inline(unit.why)}</p>` : ""}
 ${unit.points ? `<p><span class="label">見るポイント:</span> ${inline(unit.points)}</p>` : ""}
+${decisions}
 ${figureHtml(unit.figure)}
 ${unit.blocks.map(renderBlock).join("\n")}
 ${tests}
-${notes}
 </section>`;
   });
   return `<!doctype html>
