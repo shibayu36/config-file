@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // guide.json を読み、diffをGitHub風に描いた1つのHTMLを書き出す。
 // HTMLは外部を何も読み込まずに表示できる。色分けは生成時に済ませて class で書き込み、CSSとJSも埋め込む。
+// ファイルを小さくするため、省いた行（"@@" を押すと開く行）は圧縮して埋め込み、最初に開く時にブラウザで展開する。
 // 使い方: 対象リポジトリのディレクトリで `node render-html.mjs <guide.json> <out.html>`
 // データの形が外れていればエラーで止まる。コードの行が base / head の実ファイルに見つからなければ警告を出す。
 import { readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 import { diffRows } from "./diff-rows.mjs";
 import { focusLines, makeGithubLinker } from "./github-link.mjs";
 import { lineKey, reflow } from "./reflow.mjs";
@@ -621,7 +623,11 @@ function fileBox(f, body, label) {
 // 省いた行は、ws が true なら空白の変更を隠した版を出す。
 const hunkAttrs = (r) => (r.gapId ? `class="hunk gap-toggle" data-gap="${r.gapId}" aria-expanded="false" title="省いた行を開く"` : `class="hunk"`);
 const omittedRows = (r, ws) => (ws ? r.wsRows : r.rows);
-const hideRow = (tr, id) => tr.replace(/^<tr/, `<tr hidden data-gap-row="${id}"`);
+
+// 省いた行のHTMLはここに集め、表の中には入れる場所だけを空の tbody で置く。
+const omittedHtml = [];
+const omittedPlace = (id, trs) => `<tbody hidden data-gap-row="${id}" data-omitted="${omittedHtml.push(trs.join("")) - 1}"></tbody>`;
+const packOmitted = () => gzipSync(JSON.stringify(omittedHtml), { level: 9 }).toString("base64");
 
 // 行番号の列の幅は、表の中で一番長い行番号の文字数に合わせる。押すと開く省いた行も数える。
 const lineNoChars = (rows, ws) => rows.reduce((max, r) => Math.max(max, r.type === "omitted" ? lineNoChars(omittedRows(r, ws), ws) : Math.max(oldNoText(r).length, String(r.newNo ?? "").length)), 1);
@@ -629,7 +635,7 @@ const lineNoCol = (rows, ws) => `<col class="c-ln" style="--digits:${lineNoChars
 
 function inlineDiffTrs(rows, ws) {
   return rows.flatMap((r) => {
-    if (r.type === "omitted") return inlineDiffTrs(omittedRows(r, ws), ws).map((tr) => hideRow(tr, r.id));
+    if (r.type === "omitted") return omittedPlace(r.id, inlineDiffTrs(omittedRows(r, ws), ws));
     if (r.type === "hunk") return `<tr ${hunkAttrs(r)}><td class="ln"></td><td class="ln"></td><td class="sign"></td><td class="code">${esc(r.text)}</td></tr>`;
     if (r.type === "file") return `<tr class="file-start"><td colspan="4">${fileHeader(r.f, r.label)}</td></tr>`;
     if (r.type === "note") return `<tr class="note"><td class="ln"></td><td class="ln"></td><td class="sign"></td><td class="code">${noteHtml(r)}</td></tr>`;
@@ -652,7 +658,7 @@ function splitDiffTrs(rows, ws) {
   changeGroups(rows, (g, r) => {
     if (g) {
       for (let k = 0; k < Math.max(g.dels.length, g.adds.length); k++) trs.push(`<tr>${cell(g.dels[k], "del")}${cell(g.adds[k], "add")}</tr>`);
-    } else if (r.type === "omitted") trs.push(...splitDiffTrs(omittedRows(r, ws), ws).map((tr) => hideRow(tr, r.id)));
+    } else if (r.type === "omitted") trs.push(omittedPlace(r.id, splitDiffTrs(omittedRows(r, ws), ws)));
     else if (r.type === "hunk") trs.push(`<tr ${hunkAttrs(r)}><td class="ln"></td><td class="code" colspan="3">${esc(r.text)}</td></tr>`);
     else if (r.type === "note") trs.push(`<tr class="note"><td class="ln"></td><td class="code" colspan="3">${noteHtml(r)}</td></tr>`);
     else trs.push(`<tr class="ctx">${cell(r.left ?? r, "old")}${cell(r, "new")}</tr>`);
@@ -904,14 +910,28 @@ document.getElementById("toc-close").addEventListener("click", () => setToc("clo
 document.getElementById("toc-open").addEventListener("click", () => setToc("open"));
 setToc(localStorage.getItem(TOC_KEY) || "open");
 
+let omittedRows;
+const loadOmitted = async () => {
+  const bytes = Uint8Array.from(atob(document.getElementById("omitted-rows").textContent), (c) => c.charCodeAt(0));
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return JSON.parse(await new Response(stream).text());
+};
+
 // 同じ区間の表は inline/split と空白の切り替えで複数あるので、すべての開閉を揃える。
-document.addEventListener("click", (e) => {
+document.addEventListener("click", async (e) => {
   const toggle = e.target.closest("tr.gap-toggle");
   if (!toggle) return;
   const id = toggle.dataset.gap;
+  const rows = await (omittedRows ??= loadOmitted());
   const open = toggle.getAttribute("aria-expanded") !== "true";
   for (const t of document.querySelectorAll('tr.gap-toggle[data-gap="' + id + '"]')) t.setAttribute("aria-expanded", String(open));
-  for (const r of document.querySelectorAll('tr[data-gap-row="' + id + '"]')) r.hidden = !open;
+  for (const body of document.querySelectorAll('tbody[data-gap-row="' + id + '"]')) {
+    if (body.dataset.omitted) {
+      body.innerHTML = rows[body.dataset.omitted];
+      delete body.dataset.omitted;
+    }
+    body.hidden = !open;
+  }
 });
 
 // 見出しが画面の上端近くまで来た最後の節を、今読んでいる節として目次で強調する。
@@ -989,6 +1009,7 @@ ${checks}
 ${units.join("\n")}
 </main>
 </div>
+<script type="text/plain" id="omitted-rows">${packOmitted()}</script>
 <script>${SCRIPT}</script>
 </body>
 </html>
