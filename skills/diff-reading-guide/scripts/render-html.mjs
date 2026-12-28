@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // guide.json を読み、diffをGitHub風に描いた1つのHTMLを書き出す。
-// HTMLは外部を何も読み込まずに表示できる。色分けは生成時に済ませて style に書き込み、CSSとJSも埋め込む。
+// HTMLは外部を何も読み込まずに表示できる。色分けは生成時に済ませて class で書き込み、CSSとJSも埋め込む。
 // 使い方: 対象リポジトリのディレクトリで `node render-html.mjs <guide.json> <out.html>`
 // データの形が外れていればエラーで止まる。コードの行が base / head の実ファイルに見つからなければ警告を出す。
 import { readFileSync, writeFileSync } from "node:fs";
@@ -532,10 +532,27 @@ function itemsHtml(list) {
 
 const BREAK_MARK = `<span class="nl" title="変更前はここで改行"></span>`;
 
+// 色分けのスタイルごとに短い class 名を割り当てる。行ごとに style を書くと、HTMLの大半を占めるため。
+const DEFAULT_COLOR = "#24292e";
+const tokenClasses = new Map();
+function tokenClass(t) {
+  const italic = t.fontStyle & 1;
+  if (!italic && (!t.color || t.color.toLowerCase() === DEFAULT_COLOR)) return "";
+  const style = `${t.color ? `color:${t.color}` : ""}${italic ? ";font-style:italic" : ""}`;
+  if (!tokenClasses.has(style)) tokenClasses.set(style, `t${tokenClasses.size}`);
+  return tokenClasses.get(style);
+}
+const tokenCss = () => [...tokenClasses].map(([style, name]) => `.${name} { ${style} }`).join("\n");
+
 function codeHtml(row) {
   const tokens = row.tokens ?? [{ content: row.code }];
   const ranges = row.ranges ?? [];
   let out = "";
+  let run = { cls: "", text: "" };
+  const flush = () => {
+    if (run.text) out += run.cls ? `<span class="${run.cls}">${esc(run.text)}</span>` : esc(run.text);
+    run = { cls: "", text: "" };
+  };
   const breaks = row.breaks ?? [];
   let pos = 0;
   for (const t of tokens) {
@@ -549,14 +566,18 @@ function codeHtml(row) {
     for (let k = 0; k < sorted.length - 1; k++) {
       const piece = t.content.slice(sorted[k], sorted[k + 1]);
       const at = pos + sorted[k];
-      if (breaks.includes(at)) out += BREAK_MARK;
+      if (breaks.includes(at)) {
+        flush();
+        out += BREAK_MARK;
+      }
       const changed = ranges.some(([s, e]) => at >= s && at < e);
-      const style = t.color ? ` style="color:${t.color}${t.fontStyle & 1 ? ";font-style:italic" : ""}"` : "";
-      const span = `<span${style}>${esc(piece)}</span>`;
-      out += changed ? `<span class="wd">${span}</span>` : span;
+      const cls = [changed ? "wd" : "", tokenClass(t)].filter(Boolean).join(" ");
+      if (cls !== run.cls) flush();
+      run = { cls, text: run.text + piece };
     }
     pos += t.content.length;
   }
+  flush();
   if (row.note) out += ` <span class="ai-note">${esc(row.note)}</span>`;
   return out;
 }
@@ -812,7 +833,7 @@ col.c-sign { width: 20px; }
 table.diff td { padding: 0 8px; vertical-align: top; }
 td.ln { color: #59636e; text-align: right; user-select: none; font-size: 12px; }
 td.sign { padding: 0; text-align: center; user-select: none; }
-td.code { white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+td.code { color: ${DEFAULT_COLOR}; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
 .split-view td.code.old, .split-view td.code.del, .split-view td.code.empty:nth-child(2) { border-right: 1px solid #d1d9e0; }
 tr.add td, td.add { background: #e6ffec; }
 tr.add td.ln, td.ln.add { background: #ccffd8; }
@@ -943,7 +964,7 @@ ${tests}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(guide.title)}</title>
-<style>${CSS}</style>
+<style>${CSS}${tokenCss()}</style>
 <body data-view="split" data-ws="hide" data-toc="open">
 ${SVG_DEFS}
 <div class="layout">
