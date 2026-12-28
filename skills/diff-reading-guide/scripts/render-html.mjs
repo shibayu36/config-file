@@ -889,7 +889,7 @@ for (const b of document.querySelectorAll(".view-switch button")) b.addEventList
   setView(b.dataset.view);
   localStorage.setItem(KEY, b.dataset.view);
 });
-setView(localStorage.getItem(KEY) || "split");
+setView(localStorage.getItem(KEY) || "inline");
 
 const WS_KEY = "diff-reading-guide:ws";
 const wsToggle = document.getElementById("ws-toggle");
@@ -985,7 +985,7 @@ ${tests}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(guide.title)}</title>
 <style>${CSS}${tokenCss()}</style>
-<body data-view="split" data-ws="hide" data-toc="open">
+<body data-view="inline" data-ws="hide" data-toc="open">
 ${SVG_DEFS}
 <div class="layout">
 <button id="toc-open" class="toc-button" title="目次を開く" aria-label="目次を開く">»</button>
