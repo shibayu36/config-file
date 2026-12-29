@@ -38,7 +38,7 @@ function regions(row) {
   let pos = 0;
   for (const t of row.tokens ?? [{ content: row.code }]) {
     const color = t.color?.toUpperCase();
-    const kind = color === STRING_COLOR ? "string" : color === COMMENT_COLOR ? "comment" : "code";
+    const kind = t.jsxText ? "jsx" : color === STRING_COLOR ? "string" : color === COMMENT_COLOR ? "comment" : "code";
     const end = Math.min(pos + t.content.length, row.code.length);
     if (end > pos) {
       if (out.at(-1)?.kind === kind) out.at(-1).end = end;
@@ -49,8 +49,19 @@ function regions(row) {
   return out;
 }
 
-// rows を、比べる単位の列にする。空白は捨てるが、文字列の中の空白は意味を持つので、字下げのほかは残す。
-function lex(rows, lang) {
+// 字下げと行末を除いた空白のうち、意味を持つものか。
+// JSX のタグや {} と文字の間の空白は、改行と違って画面に表示される。
+// 文字どうしの間の空白は改行に置き換えられるので、改行の違いを見ない時（sameLine）だけ残す。
+// Go の "//go:build" のような指示は、"//" の後ろに空白を入れると効かなくなる。
+function isMeaningfulSpace({ kind, start, end }, at, atEnd, lang, sameLine) {
+  if (kind === "string") return true;
+  if (kind === "jsx") return sameLine || at === start || atEnd === end;
+  return kind === "comment" && lang === "go" && at === start + 2;
+}
+
+// rows を、比べる単位の列にする。意味を持たない空白と字下げは捨てる。
+// 前の行から続く文字列の字下げは、文字列の中身なので残す。
+function lex(rows, lang, sameLine = false) {
   const out = [];
   let prevEndsInString = false;
   rows.forEach((row, r) => {
@@ -62,12 +73,15 @@ function lex(rows, lang) {
       return;
     }
     const indent = row.code.length - row.code.trimStart().length;
-    for (const { kind, start, end } of parts) {
-      const from = Math.max(start, indent);
+    for (const part of parts) {
+      const { kind, start, end } = part;
+      const from = kind === "string" ? start : Math.max(start, indent);
       if (from >= end) continue;
       for (const m of row.code.slice(from, end).matchAll(kind === "code" ? TOKEN : TEXT_TOKEN)) {
-        if (kind !== "string" && m[0].trim() === "") continue;
-        out.push({ text: m[0], row: r, start: from + m.index, end: from + m.index + m[0].length, code: kind === "code", comment: kind === "comment" });
+        const at = from + m.index;
+        const atEnd = at + m[0].length;
+        if (m[0].trim() === "" && (atEnd === row.code.length || !isMeaningfulSpace(part, at, atEnd, lang, sameLine))) continue;
+        out.push({ text: m[0], row: r, start: at, end: atEnd, code: kind === "code", comment: kind === "comment" });
       }
     }
   });
@@ -305,10 +319,13 @@ function joinOldTokens(toks, dels, indent) {
   return { code, tokens, breaks, ranges: changedRanges(placed, code) };
 }
 
-// 空白だけが違う行どうしで同じになる値を返す。文字列の中の空白は、並べ直せる言語なら違いとして残す。
+// 空白と改行の違いを、意味を変えない違いとして隠せる言語か。
+// 字下げに意味がある言語や、字句に分けられず文字列の中の空白を見分けられない言語では隠せない。
+export const canHideWhitespace = (lang) => REFLOW_LANGS.has(lang);
+
+// 意味を持たない空白だけが違う行どうしで同じになる値を返す。lang は canHideWhitespace が true の言語に限る。
 export function lineKey(row, lang) {
-  if (!REFLOW_LANGS.has(lang)) return row.code.replace(/\s+/g, "");
-  return lex([row], lang).filter((t) => !t.virtual).map((t) => t.text).join("\0");
+  return lex([row], lang, true).filter((t) => !t.virtual).map((t) => t.text).join("\0");
 }
 
 const joinNotes = (notes) => [...new Set(notes.filter(Boolean))].join(" ") || null;
@@ -375,7 +392,9 @@ export function reflow(dels, adds, lang, newUnit) {
       return;
     }
     const unit = newUnit();
-    const indent = add.code.slice(0, add.code.length - add.code.trimStart().length);
+    // 文字列の中の行は、字下げも要素として持っているので足さない。
+    const hasOwnIndent = [olds, newRows[r]].some((toks) => toks.some((t) => t.start === 0 && t.end > 0 && t.text.trim() === ""));
+    const indent = hasOwnIndent ? "" : add.code.slice(0, add.code.length - add.code.trimStart().length);
     const del = joinOldTokens(olds, dels, indent);
     const similar = isSimilar(olds, newRows[r]);
     const addRanges = changedRanges(newRows[r].map((t) => ({ match: t.match, virtual: t.virtual, at: t.start, len: t.end - t.start })), add.code);

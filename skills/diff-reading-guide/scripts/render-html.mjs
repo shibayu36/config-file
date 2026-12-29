@@ -11,10 +11,12 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { diffRows } from "./diff-rows.mjs";
 import { focusLines, makeGithubLinker } from "./github-link.mjs";
-import { lineKey, reflow } from "./reflow.mjs";
+import { alignLines, mergeIndentChanges } from "./indent.mjs";
+import { canHideWhitespace, lineKey, reflow } from "./reflow.mjs";
+import { tokenizeLines } from "./tokenize.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const { createHighlighter, THEME } = await import(join(here, "../vendor/highlight.mjs"));
+const { createHighlighter } = await import(join(here, "../vendor/highlight.mjs"));
 
 const AI_NOTE = "[AI注]";
 const LANG_BY_EXT = {
@@ -454,14 +456,16 @@ function applyWordDiff(rows, diff = wordDiff) {
 // 組にするのは、連続する削除の行とその直後の追加の行の中だけ。
 // 残った削除と追加の行の単語の差分も、字下げの違いは塗らない。
 // 変更の無い行にした行は、split の左側に変更前の行（left）を出せるよう両方を持つ。
+// 空白の違いで意味が変わりうる言語では隠さず、字下げだけが変わった行の見せ方だけを変える。
 function hideWhitespaceChanges(rows, lang) {
+  if (!canHideWhitespace(lang)) return showIndentChanges(rows);
   const fresh = (r) => ({ ...r, ranges: undefined });
   const out = [];
   let collapsed = false;
   let units = 0;
   changeGroups(rows, (g, r) => {
     if (!g) { out.push(r); return; }
-    for (const block of splitByWords(alignLines(g.dels, g.adds, lang))) {
+    for (const block of splitByWords(alignLines(g.dels, g.adds, (r) => lineKey(r, lang)))) {
       const reflowed = block.anchor ? null : reflow(block.segments.flatMap((s) => s.dels), block.segments.flatMap((s) => s.adds), lang, () => ++units);
       if (reflowed) {
         out.push(...reflowed);
@@ -482,31 +486,18 @@ function hideWhitespaceChanges(rows, lang) {
   return out;
 }
 
-// 削除と追加の行を、空白を除くと同じになる行の組（same）と、その間の残りに分け、順に並べて返す。
-function alignLines(dels, adds, lang) {
-  const x = dels.map((r) => lineKey(r, lang));
-  const y = adds.map((r) => lineKey(r, lang));
-  const dp = Array.from({ length: x.length + 1 }, () => new Uint16Array(y.length + 1));
-  for (let i = x.length - 1; i >= 0; i--) {
-    for (let j = y.length - 1; j >= 0; j--) {
-      dp[i][j] = x[i] === y[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-    }
-  }
-  const segments = [];
-  const rest = () => {
-    if (!segments.length || segments.at(-1).same) segments.push({ same: false, dels: [], adds: [] });
-    return segments.at(-1);
-  };
-  let i = 0;
-  let j = 0;
-  while (i < x.length && j < y.length) {
-    if (x[i] === y[j]) segments.push({ same: true, dels: [dels[i++]], adds: [adds[j++]] });
-    else if (dp[i + 1][j] >= dp[i][j + 1]) rest().dels.push(dels[i++]);
-    else rest().adds.push(adds[j++]);
-  }
-  if (i < x.length) rest().dels.push(...dels.slice(i));
-  if (j < y.length) rest().adds.push(...adds.slice(j));
-  return segments;
+function showIndentChanges(rows) {
+  const out = [];
+  let changed = false;
+  let units = 0;
+  changeGroups(rows, (g, r) => {
+    const merged = g && mergeIndentChanges(g.dels, g.adds, () => ++units);
+    if (merged) changed = true;
+    out.push(...merged ?? (g ? [...g.dels, ...g.adds] : [r]));
+  });
+  if (!changed) return null;
+  applyWordDiff(out);
+  return out;
 }
 
 // 単語のある同じ行（anchor）で区切る。閉じ括弧だけの行は偶然一致しやすいので、区切りにせず前後とまとめる。
@@ -697,12 +688,12 @@ function makeRenderer(guide, highlighter, warnings) {
       const content = gitShow(ref, file);
       cache.set(key, content === null
         ? { lines: [], tokens: [] }
-        : { lines: content.split("\n").map((l) => l.trimEnd()), tokens: highlighter.codeToTokens(content, { lang, theme: THEME }).tokens });
+        : { lines: content.split("\n").map((l) => l.trimEnd()), tokens: tokenizeLines(highlighter, content, lang) });
     }
     return cache.get(key);
   };
   const sources = (file) => ({ base: source(guide.base, file), head: source(guide.head, file) });
-  const tokenizer = (file) => (code) => highlighter.codeToTokens(code, { lang: langOf(file), theme: THEME }).tokens[0] ?? [];
+  const tokenizer = (file) => (code) => tokenizeLines(highlighter, code, langOf(file))[0] ?? [];
   const fullCache = new Map();
   const fullDiff = (file) => {
     if (!fullCache.has(file)) {
@@ -846,7 +837,7 @@ tr.add td.ln, td.ln.add { background: #ccffd8; }
 tr.del td, td.del { background: #ffebe9; }
 tr.del td.ln, td.ln.del { background: #ffd7d5; }
 td.empty { background: #f6f8fa; }
-td.add .wd, tr.add .wd { background: #abf2bc; border-radius: 2px; }
+td.add .wd, tr.add .wd, tr.ctx .wd { background: #abf2bc; border-radius: 2px; }
 td.del .wd, tr.del .wd { background: rgba(255, 129, 130, 0.4); border-radius: 2px; }
 .nl::before { content: "↵"; padding: 0 3px; color: #59636e; font-size: 12px; }
 tr.hunk td { background: #ddf4ff; color: #59636e; }

@@ -1,13 +1,14 @@
 // 使い方: node --test reflow.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createHighlighter, THEME } from "../vendor/highlight.mjs";
+import { createHighlighter } from "../vendor/highlight.mjs";
 import { lineKey, reflow } from "./reflow.mjs";
+import { tokenizeLines } from "./tokenize.mjs";
 
 const highlighter = await createHighlighter();
 
 function rows(type, no, code, lang) {
-  const tokens = highlighter.codeToTokens(code, { lang, theme: THEME }).tokens;
+  const tokens = tokenizeLines(highlighter, code, lang);
   return code.split("\n").map((line, i) => ({ type, code: line, tokens: tokens[i], [type === "del" ? "oldNo" : "newNo"]: no + i }));
 }
 
@@ -148,4 +149,44 @@ test("テンプレートリテラルの中の改行は、整形とみなさな�
 test("Go で引数を1行ずつに分けた塊は、変更の無い行にする", () => {
   assert.deepEqual(run("func Find(ctx context.Context, id string) error {", "func Find(\n\tctx context.Context,\n\tid string,\n) error {", "go"),
     ["  1|1 func Find(", "  |2 \tctx context.Context,", "  |3 \tid string,", "  |4 ) error {"]);
+});
+
+// 複数行のコードの no 行目どうしを比べる。
+function sameKey(before, after, lang, no = 1) {
+  const key = (code) => lineKey(rows("del", 1, code, lang)[no - 1], lang);
+  return key(before) === key(after);
+}
+
+test("JSX の、画面に表示される空白の違いは残す", () => {
+  for (const [a, b] of [
+    ["<p><b>a</b> c</p>", "<p><b>a</b>c</p>"],
+    ["<p>{a} {b}</p>", "<p>{a}{b}</p>"],
+    ["<p>{a} 円</p>", "<p>{a}円</p>"],
+    ["<p>a, b</p>", "<p>a,b</p>"],
+  ]) assert.equal(sameKey(`const x = ${a};`, `const x = ${b};`, "tsx"), false, a);
+  assert.equal(sameKey("const x = <p a={ b }>{ c }</p>;", "const x = <p a={b}>{c}</p>;", "tsx"), true);
+  assert.equal(sameKey("const a={b:1}", "const a = { b: 1 }", "tsx"), true);
+});
+
+test("JSX の文字を折り返しただけなら、変更の無い行にする", () => {
+  const out = run("const x = <p>aaa bbb ccc ddd</p>;", "const x = (\n  <p>\n    aaa bbb\n    ccc ddd\n  </p>\n);", "tsx");
+  assert.ok(out === null || !out.some((l) => /aaa.*【|【.*ddd/.test(l)), JSON.stringify(out));
+});
+
+test("複数行の文字列の中の字下げの違いは残す", () => {
+  assert.equal(sameKey("x := `\na:\n  b: 1\n`", "x := `\na:\nb: 1\n`", "go", 3), false);
+  assert.equal(sameKey('f(\n  "a",\n)', 'f(\n      "a",\n)', "typescript", 2), true);
+});
+
+test("Go の指示コメントの空白の違いは残す", () => {
+  assert.equal(sameKey("//go:build linux", "// go:build linux", "go"), false);
+  assert.equal(sameKey("// a  b", "// a b", "go"), true);
+});
+
+test("並べ直した行でも、複数行の文字列の中の字下げは元のまま出す", () => {
+  assert.deepEqual(run("run(ctx, name, `\n  a: 1\n`)", "run(\n\tctx,\n\tname,\n\t`\n    a: 1\n`)", "go"), [
+    "  1|1 run(", "  |2 \tctx,", "  |3 \tname,", "  |4 \t`",
+    "- 2| 【  】a: 1", "+ |5 【    】a: 1",
+    "  3|6 `)",
+  ]);
 });
