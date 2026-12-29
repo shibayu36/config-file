@@ -590,7 +590,7 @@ const captionHtml = (caption) => (caption ? `<span class="file-caption">${inline
 const pathHtml = (f) => `<span class="file-path">${f.href ? `<a href="${esc(f.href)}" target="_blank" rel="noopener" title="GitHubで開く">${esc(f.file)}</a>` : esc(f.file)}</span>`;
 
 function fileHeader(f, label) {
-  return `<div class="file-header">${labelHtml(label)}${pathHtml(f)}${captionHtml(f.caption)}</div>`;
+  return `<div class="file-header">${labelHtml(label)}${pathHtml(f)}${captionHtml(f.caption)}${f.onlyWhitespace ? captionHtml("空白と改行だけの変更") : ""}</div>`;
 }
 
 // 1列にまとめた before/after の見出し。ファイルが2つ以上ある側は、表の中の "file" の行に出すのでここには出さない。
@@ -611,9 +611,7 @@ function fileBox(f, body, label) {
 }
 
 // 省いた行のある "@@" の行は、押すとその区間の省いた行を開閉できるようにする。
-// 省いた行は、ws が true なら空白の変更を隠した版を出す。
 const hunkAttrs = (r) => (r.gapId ? `class="hunk gap-toggle" data-gap="${r.gapId}" aria-expanded="false" title="省いた行を開く"` : `class="hunk"`);
-const omittedRows = (r, ws) => (ws ? r.wsRows : r.rows);
 
 // 省いた行のHTMLはここに集め、表の中には入れる場所だけを空の tbody で置く。
 const omittedHtml = [];
@@ -621,12 +619,12 @@ const omittedPlace = (id, trs) => `<tbody hidden data-gap-row="${id}" data-omitt
 const packOmitted = () => gzipSync(JSON.stringify(omittedHtml), { level: 9 }).toString("base64");
 
 // 行番号の列の幅は、表の中で一番長い行番号の文字数に合わせる。押すと開く省いた行も数える。
-const lineNoChars = (rows, ws) => rows.reduce((max, r) => Math.max(max, r.type === "omitted" ? lineNoChars(omittedRows(r, ws), ws) : Math.max(oldNoText(r).length, String(r.newNo ?? "").length)), 1);
-const lineNoCol = (rows, ws) => `<col class="c-ln" style="--digits:${lineNoChars(rows, ws)}">`;
+const lineNoChars = (rows) => rows.reduce((max, r) => Math.max(max, r.type === "omitted" ? lineNoChars(r.rows) : Math.max(oldNoText(r).length, String(r.newNo ?? "").length)), 1);
+const lineNoCol = (rows) => `<col class="c-ln" style="--digits:${lineNoChars(rows)}">`;
 
-function inlineDiffTrs(rows, ws) {
+function inlineDiffTrs(rows) {
   return rows.flatMap((r) => {
-    if (r.type === "omitted") return omittedPlace(r.id, inlineDiffTrs(omittedRows(r, ws), ws));
+    if (r.type === "omitted") return omittedPlace(r.id, inlineDiffTrs(r.rows));
     if (r.type === "hunk") return `<tr ${hunkAttrs(r)}><td class="ln"></td><td class="ln"></td><td class="sign"></td><td class="code">${esc(r.text)}</td></tr>`;
     if (r.type === "file") return `<tr class="file-start"><td colspan="4">${fileHeader(r.f, r.label)}</td></tr>`;
     if (r.type === "note") return `<tr class="note"><td class="ln"></td><td class="ln"></td><td class="sign"></td><td class="code">${noteHtml(r)}</td></tr>`;
@@ -634,12 +632,12 @@ function inlineDiffTrs(rows, ws) {
   });
 }
 
-function inlineDiffTable(rows, ws) {
-  const ln = lineNoCol(rows, ws);
-  return `<table class="diff inline-view"><colgroup>${ln}${ln}<col class="c-sign"><col></colgroup>${inlineDiffTrs(rows, ws).join("")}</table>`;
+function inlineDiffTable(rows) {
+  const ln = lineNoCol(rows);
+  return `<table class="diff inline-view"><colgroup>${ln}${ln}<col class="c-sign"><col></colgroup>${inlineDiffTrs(rows).join("")}</table>`;
 }
 
-function splitDiffTrs(rows, ws) {
+function splitDiffTrs(rows) {
   const cell = (r, kind) => {
     if (!r) return `<td class="ln empty"></td><td class="code empty"></td>`;
     const no = kind === "old" || kind === "del" ? oldNoText(r) : r.newNo;
@@ -649,7 +647,7 @@ function splitDiffTrs(rows, ws) {
   changeGroups(rows, (g, r) => {
     if (g) {
       for (let k = 0; k < Math.max(g.dels.length, g.adds.length); k++) trs.push(`<tr>${cell(g.dels[k], "del")}${cell(g.adds[k], "add")}</tr>`);
-    } else if (r.type === "omitted") trs.push(omittedPlace(r.id, splitDiffTrs(omittedRows(r, ws), ws)));
+    } else if (r.type === "omitted") trs.push(omittedPlace(r.id, splitDiffTrs(r.rows)));
     else if (r.type === "hunk") trs.push(`<tr ${hunkAttrs(r)}><td class="ln"></td><td class="code" colspan="3">${esc(r.text)}</td></tr>`);
     else if (r.type === "note") trs.push(`<tr class="note"><td class="ln"></td><td class="code" colspan="3">${noteHtml(r)}</td></tr>`);
     else trs.push(`<tr class="ctx">${cell(r.left ?? r, "old")}${cell(r, "new")}</tr>`);
@@ -657,9 +655,9 @@ function splitDiffTrs(rows, ws) {
   return trs;
 }
 
-function splitDiffTable(rows, ws) {
-  const ln = lineNoCol(rows, ws);
-  return `<table class="diff split-view"><colgroup>${ln}<col>${ln}<col></colgroup>${splitDiffTrs(rows, ws).join("")}</table>`;
+function splitDiffTable(rows) {
+  const ln = lineNoCol(rows);
+  return `<table class="diff split-view"><colgroup>${ln}<col>${ln}<col></colgroup>${splitDiffTrs(rows).join("")}</table>`;
 }
 
 // 行に tone（"del" / "add"）が付いていれば、diffの削除・追加と同じ色で塗る。
@@ -730,18 +728,20 @@ function makeRenderer(guide, highlighter, warnings) {
         const rows = shown.some((r) => r.type === "hunk")
           ? insertOmitted(shown, fullDiff(block.file), () => `gap-${++gapCount}`)
           : shown;
-        applyWordDiff(rows);
         const omitted = rows.filter((r) => r.type === "omitted");
-        for (const r of omitted) {
-          applyWordDiff(r.rows);
-          r.wsRows = hideWhitespaceChanges(r.rows, langOf(block.file)) ?? r.rows;
-        }
-        const tables = (rs, ws) => inlineDiffTable(rs, ws) + splitDiffTable(rs, ws);
-        const wsHidden = hideWhitespaceChanges(rows, langOf(block.file));
-        const body = wsHidden || omitted.some((r) => r.wsRows !== r.rows)
-          ? `<div class="ws-show">${tables(rows, false)}</div><div class="ws-hide">${tables(wsHidden ?? rows, true)}</div>`
-          : tables(rows, false);
-        return fileBox(linkedDiff(block, shown, omitted), body);
+        const file = linkedDiff(block, shown, omitted);
+        const isChange = (r) => r.type === "add" || r.type === "del" || r.ranges?.length > 0;
+        const hasChange = (rs) => rs.some((r) => (r.type === "omitted" ? hasChange(r.rows) : isChange(r)));
+        const hadChange = hasChange(rows);
+        const prepare = (rs) => {
+          const hidden = hideWhitespaceChanges(rs, langOf(block.file));
+          if (!hidden) applyWordDiff(rs);
+          return hidden ?? rs;
+        };
+        for (const r of omitted) r.rows = prepare(r.rows);
+        const prepared = prepare(rows);
+        const onlyWhitespace = hadChange && !hasChange(prepared);
+        return fileBox({ ...file, onlyWhitespace }, inlineDiffTable(prepared) + splitDiffTable(prepared));
       }
       case "code": {
         const side = block.ref ?? "head";
@@ -758,7 +758,7 @@ function makeRenderer(guide, highlighter, warnings) {
         for (const x of after) x.f = linked(x.f, "head", focusLines(x.rows, "newNo"));
         const html = (files, side, label) => files.map(({ f, rows }) => fileBox(f, codeTable(rows, side), label)).join("");
         return `<div class="before-after split-view"><div>${html(before, "base", BEFORE_LABEL)}</div><div>${html(after, "head", AFTER_LABEL)}</div></div>`
-          + `<div class="file inline-view">${mergedHeader(before.map((x) => x.f), after.map((x) => x.f))}${inlineDiffTable(mergeBeforeAfter(before, after, segments), false)}</div>`;
+          + `<div class="file inline-view">${mergedHeader(before.map((x) => x.f), after.map((x) => x.f))}${inlineDiffTable(mergeBeforeAfter(before, after, segments))}</div>`;
       }
       case "text":
         return `<p>${inline(block.text)}</p>`;
@@ -796,7 +796,6 @@ p code, li code, td code, .file-caption code { padding: 1px 5px; border-radius: 
 .pr-body table { border-collapse: collapse; }
 .pr-body th, .pr-body td { padding: 4px 12px; border: 1px solid #d1d9e0; text-align: left; }
 .toolbar { position: sticky; top: 0; z-index: 2; display: flex; justify-content: flex-end; align-items: center; gap: 16px; padding: 8px 0; background: #fff; }
-.toolbar label { display: flex; align-items: center; gap: 4px; font-size: 13px; cursor: pointer; }
 .toolbar .view-switch { display: flex; }
 .toolbar button { padding: 4px 14px; border: 1px solid #d1d9e0; background: #f6f8fa; color: #1f2328; font: 13px/1.5 inherit; cursor: pointer; }
 .toolbar .view-switch button:first-child { border-radius: 6px 0 0 6px; }
@@ -823,7 +822,6 @@ table.map th { background: #f6f8fa; }
 .file-caption { color: #59636e; }
 table.diff { width: 100%; border-collapse: collapse; table-layout: fixed; font: 13px/20px ui-monospace, SFMono-Regular, Menlo, monospace; }
 body[data-view="split"] .inline-view, body[data-view="inline"] .split-view { display: none; }
-body[data-ws="hide"] .ws-show, body[data-ws="show"] .ws-hide { display: none; }
 .before-after { display: grid; gap: 0 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
 col.c-ln { width: calc(var(--digits) * 1ch + 16px); }
 col.c-sign { width: 20px; }
@@ -882,16 +880,6 @@ for (const b of document.querySelectorAll(".view-switch button")) b.addEventList
 });
 setView(localStorage.getItem(KEY) || "inline");
 
-const WS_KEY = "diff-reading-guide:ws";
-const wsToggle = document.getElementById("ws-toggle");
-const setWs = (v) => {
-  document.body.dataset.ws = v;
-  wsToggle.checked = v === "hide";
-  localStorage.setItem(WS_KEY, v);
-};
-wsToggle.addEventListener("change", () => setWs(wsToggle.checked ? "hide" : "show"));
-setWs(localStorage.getItem(WS_KEY) || "hide");
-
 const TOC_KEY = "diff-reading-guide:toc";
 const setToc = (v) => {
   document.body.dataset.toc = v;
@@ -908,7 +896,7 @@ const loadOmitted = async () => {
   return JSON.parse(await new Response(stream).text());
 };
 
-// 同じ区間の表は inline/split と空白の切り替えで複数あるので、すべての開閉を揃える。
+// 同じ区間の表は inline と split の2つがあるので、すべての開閉を揃える。
 document.addEventListener("click", async (e) => {
   const toggle = e.target.closest("tr.gap-toggle");
   if (!toggle) return;
@@ -976,7 +964,7 @@ ${tests}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(guide.title)}</title>
 <style>${CSS}${tokenCss()}</style>
-<body data-view="inline" data-ws="hide" data-toc="open">
+<body data-view="inline" data-toc="open">
 ${SVG_DEFS}
 <div class="layout">
 <button id="toc-open" class="toc-button" title="目次を開く" aria-label="目次を開く">»</button>
@@ -984,7 +972,7 @@ ${SVG_DEFS}
 <main>
 <h1>${inline(guide.title)}</h1>
 ${prLink}
-<div class="toolbar"><label><input type="checkbox" id="ws-toggle" checked>空白と改行の変更を隠す</label><div class="view-switch"><button data-view="inline">Inline</button><button data-view="split">Split</button></div></div>
+<div class="toolbar"><div class="view-switch"><button data-view="inline">Inline</button><button data-view="split">Split</button></div></div>
 ${prBody}
 <section id="map">
 <h2>地図</h2>
