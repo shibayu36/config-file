@@ -575,8 +575,8 @@ function codeHtml(row) {
   return out;
 }
 
-// 並べ直した行は、変更前の複数の行にまたがることがある。
-const oldNoText = (r) => (r.oldNoEnd ? `${r.oldNo}-${r.oldNoEnd}` : String(r.oldNo ?? ""));
+// 並べ直した行は、変更前の複数の行にまたがることがある。範囲で書くと列が広がるので、開始行だけを出し、範囲は title に入れる。
+const oldNoTitle = (r) => (r.oldNoEnd ? ` title="${r.oldNo}-${r.oldNoEnd}"` : "");
 const noteHtml = (row) => `<span class="ai-note">${esc(row.note)}</span>`;
 const SIGN = { add: "+", del: "-", ctx: " " };
 
@@ -619,7 +619,7 @@ const omittedPlace = (id, trs) => `<tbody hidden data-gap-row="${id}" data-omitt
 const packOmitted = () => gzipSync(JSON.stringify(omittedHtml), { level: 9 }).toString("base64");
 
 // 行番号の列の幅は、表の中で一番長い行番号の文字数に合わせる。押すと開く省いた行も数える。
-const lineNoChars = (rows) => rows.reduce((max, r) => Math.max(max, r.type === "omitted" ? lineNoChars(r.rows) : Math.max(oldNoText(r).length, String(r.newNo ?? "").length)), 1);
+const lineNoChars = (rows) => rows.reduce((max, r) => Math.max(max, r.type === "omitted" ? lineNoChars(r.rows) : Math.max(String(r.oldNo ?? "").length, String(r.newNo ?? "").length)), 1);
 const lineNoCol = (rows) => `<col class="c-ln" style="--digits:${lineNoChars(rows)}">`;
 
 function inlineDiffTrs(rows) {
@@ -628,7 +628,7 @@ function inlineDiffTrs(rows) {
     if (r.type === "hunk") return `<tr ${hunkAttrs(r)}><td class="ln"></td><td class="ln"></td><td class="sign"></td><td class="code">${esc(r.text)}</td></tr>`;
     if (r.type === "file") return `<tr class="file-start"><td colspan="4">${fileHeader(r.f, r.label)}</td></tr>`;
     if (r.type === "note") return `<tr class="note"><td class="ln"></td><td class="ln"></td><td class="sign"></td><td class="code">${noteHtml(r)}</td></tr>`;
-    return `<tr class="${r.type}"><td class="ln">${r.type === "add" ? "" : oldNoText(r)}</td><td class="ln">${r.type === "del" ? "" : r.newNo ?? ""}</td><td class="sign">${SIGN[r.type]}</td><td class="code">${codeHtml(r)}</td></tr>`;
+    return `<tr class="${r.type}">${r.type === "add" ? `<td class="ln"></td>` : `<td class="ln"${oldNoTitle(r)}>${r.oldNo ?? ""}</td>`}<td class="ln">${r.type === "del" ? "" : r.newNo ?? ""}</td><td class="sign">${SIGN[r.type]}</td><td class="code">${codeHtml(r)}</td></tr>`;
   });
 }
 
@@ -640,8 +640,8 @@ function inlineDiffTable(rows) {
 function splitDiffTrs(rows) {
   const cell = (r, kind) => {
     if (!r) return `<td class="ln empty"></td><td class="code empty"></td>`;
-    const no = kind === "old" || kind === "del" ? oldNoText(r) : r.newNo;
-    return `<td class="ln ${kind}">${no ?? ""}</td><td class="code ${kind}">${codeHtml(r)}</td>`;
+    const isOld = kind === "old" || kind === "del";
+    return `<td class="ln ${kind}"${isOld ? oldNoTitle(r) : ""}>${(isOld ? r.oldNo : r.newNo) ?? ""}</td><td class="code ${kind}">${codeHtml(r)}</td>`;
   };
   const trs = [];
   changeGroups(rows, (g, r) => {
@@ -823,9 +823,10 @@ table.map th { background: #f6f8fa; }
 table.diff { width: 100%; border-collapse: collapse; table-layout: fixed; font: 13px/20px ui-monospace, SFMono-Regular, Menlo, monospace; }
 body[data-view="split"] .inline-view, body[data-view="inline"] .split-view { display: none; }
 .before-after { display: grid; gap: 0 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
-col.c-ln { width: calc(var(--digits) * 1ch + 16px); }
+col.c-ln { width: calc(var(--digits) * 1ch + 8px); }
 col.c-sign { width: 20px; }
 table.diff td { padding: 0 8px; vertical-align: top; }
+table.diff td.ln { padding: 0 4px; }
 td.ln { color: #59636e; text-align: right; user-select: none; font-size: 12px; }
 td.sign { padding: 0; text-align: center; user-select: none; }
 td.code { color: ${DEFAULT_COLOR}; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
