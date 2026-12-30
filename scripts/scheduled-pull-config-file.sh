@@ -28,11 +28,12 @@ if [ "$branch" != "master" ]; then
   exit 0
 fi
 
-# スリープ復帰直後はネットワークが繋がっていないことがあるため、リトライする
+# スリープ復帰直後はネットワークが繋がっていないことがあるため、リトライする。
+# スリープが続く間は全て失敗しうるが、次回の実行で回復するため通知はしない
 for i in 1 2 3; do
   git fetch "$upstream_url" +refs/heads/master:refs/remotes/origin/master && break
   if [ "$i" -eq 3 ]; then
-    notify "fetchに失敗しました。$log_file を確認してください"
+    echo "fetchに失敗したため、次回の実行に任せる"
     exit 1
   fi
   sleep 20
