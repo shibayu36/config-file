@@ -19,3 +19,6 @@
 
 # App Store
 "mas:1351639930" = "latest" # Gifski
+
+[dotfiles]
+"~/.claude/rules/html-artifact.md" = { source = "~/development/config-file/claude/rules/html-artifact.md" }
