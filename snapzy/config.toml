@@ -1,5 +1,5 @@
 schema_version = 1
-snapzy_min_version = "2.2.0"
+snapzy_min_version = "2.3.4"
 
 [general]
 language = "ja"
@@ -23,7 +23,8 @@ retention_days = 3
 
 [menu_bar]
 icon_style = "default"
-item_order = ["captureArea", "captureAreaAnnotate", "captureApplication", "captureFullscreen", "captureActiveWindow", "scrollingCapture", "captureOCR", "captureTranslate", "captureSmartElement", "captureObjectCutout", "captureDelayed", "captureDelayedFullscreen", "recordScreen", "recordApplication", "openAnnotate", "combineImages", "pickColor", "measureScreen", "editVideo", "cloudUploads", "openHistory", "shortcutList"]
+show_item_icons = false
+item_order = ["captureArea", "captureAreaAnnotate", "captureApplication", "captureFullscreen", "captureActiveWindow", "scrollingCapture", "captureOCR", "captureTranslate", "captureSmartElement", "captureObjectCutout", "captureDelayed", "captureDelayedFullscreen", "recordScreen", "recordApplication", "openAnnotate", "combineImages", "pickColor", "measureScreen", "editVideo", "cloudUploads", "openHistory", "shortcutList", "automations"]
 hidden_items = []
 
 [capture]
@@ -87,10 +88,12 @@ microphone_device_id = "system-default"
 remember_last_area = true
 include_snapzy = false
 show_cursor = true
+studio_mode = false
 dim_non_selected_area = true
 highlight_clicks = true
 show_keystrokes = false
 video_editor_zoom_transition_duration = 0.4
+video_editor_caption_language = ""
 
 [recording.mouse_highlight]
 size = 50.0
@@ -119,6 +122,7 @@ pause_countdown_on_hover = true
 overlay_scale = 1.0
 drag_drop = true
 two_finger_swipe_to_dismiss = true
+swipe_toward_edge_collapses = false
 swipe_sensitivity = 1.0
 trackpad_swipe_mode = "inverted"
 pin_zoom_mode = "fixedViewport"
@@ -126,7 +130,7 @@ swipe_left_action = "dismiss"
 swipe_right_action = "dismiss"
 hide_card_when_window_open = true
 animation_style = "slide"
-actions_order = ["copy", "saveOrOpen", "dismiss", "delete", "edit", "uploadToCloud", "pinToScreen"]
+actions_order = ["copy", "saveOrOpen", "dismiss", "delete", "edit", "uploadToCloud", "pinToScreen", "optimize", "collapseToEdge"]
 enabled_actions = ["copy", "delete", "dismiss", "edit", "pinToScreen", "saveOrOpen", "uploadToCloud"]
 
 [quick_access.slots]
@@ -170,10 +174,22 @@ close_after_drag = true
 bring_forward_after_drag = false
 quick_properties_sync = true
 combine_save_as_edit = true
+auto_expand_canvas = true
 crop_snap_to_edges = true
 highlighter_text_snapping = true
 measure_unit = "points"
 measure_axis = "both"
+
+[annotate.ai]
+provider = "automatic"
+send_image = true
+cli_timeout = 180.0
+claude_model = ""
+claude_effort = ""
+codex_model = ""
+codex_effort = ""
+opencode_model = ""
+opencode_effort = ""
 
 [shortcuts]
 enabled = true
@@ -214,32 +230,32 @@ key = "5"
 modifiers = ["command", "shift"]
 
 [shortcuts.global.pause_resume_recording]
-enabled = true
+enabled = false
 key = ""
 modifiers = []
 
 [shortcuts.global.toggle_pen_recording]
-enabled = true
+enabled = false
 key = ""
 modifiers = []
 
 [shortcuts.global.restart_recording]
-enabled = true
+enabled = false
 key = ""
 modifiers = []
 
 [shortcuts.global.delete_recording]
-enabled = true
+enabled = false
 key = ""
 modifiers = []
 
 [shortcuts.global.delayed_capture]
-enabled = true
+enabled = false
 key = ""
 modifiers = []
 
 [shortcuts.global.delayed_fullscreen]
-enabled = true
+enabled = false
 key = ""
 modifiers = []
 
@@ -289,7 +305,7 @@ key = "H"
 modifiers = ["command", "shift"]
 
 [shortcuts.global.pick_color]
-enabled = true
+enabled = false
 key = ""
 modifiers = []
 
@@ -310,8 +326,8 @@ modifiers = []
 
 [shortcuts.quick_access.edit_latest_capture]
 enabled = false
-key = "↩"
-modifiers = ["command"]
+key = ""
+modifiers = []
 
 [shortcuts.quick_access.card_actions]
 enabled = true
@@ -351,6 +367,16 @@ enabled = true
 key = "P"
 modifiers = ["command"]
 
+[shortcuts.quick_access.card_actions.optimize]
+enabled = true
+key = "O"
+modifiers = ["command"]
+
+[shortcuts.quick_access.card_actions.collapse_to_edge]
+enabled = true
+key = "H"
+modifiers = ["option"]
+
 [shortcuts.annotate_tools]
 disabled = []
 crop = "c"
@@ -367,6 +393,8 @@ blur = "b"
 spotlight = "s"
 counter = "n"
 measure = "u"
+magnifier = "z"
+stamp = "g"
 watermark = "w"
 pencil = "p"
 
@@ -407,3 +435,270 @@ modifiers = ["command", "shift"]
 enabled = true
 key = "T"
 modifiers = ["command", "option"]
+
+[shortcuts.annotate_actions.ai_prompt]
+enabled = true
+key = "K"
+modifiers = ["command"]
+
+[shortcuts.video_editor.ai_prompt]
+enabled = true
+key = "K"
+modifiers = ["command"]
+
+[automations]
+
+[automations.b8c6d6d8-5c3a-4840-8978-3d3036e21531]
+order = 0
+name = "Quick Copy"
+data = "{\"externalInvocation\":false,\"id\":\"B8C6D6D8-5C3A-4840-8978-3D3036E21531\",\"isEnabled\":true,\"name\":\"Quick Copy\",\"presetID\":\"quick-copy\",\"schemaVersion\":2,\"source\":{\"kind\":\"capture\",\"mode\":\"area\",\"saveToExportDirectory\":false},\"steps\":[{\"id\":\"20E3CA9E-C4CD-4D6A-9504-29F7149E32FE\",\"isEnabled\":true,\"kind\":\"copyImage\",\"onFailure\":\"stop\"},{\"id\":\"45BE2C43-2143-4072-AA50-61773AA55A05\",\"isEnabled\":true,\"kind\":\"notify\",\"onFailure\":\"stop\"}],\"symbol\":\"doc.on.clipboard\",\"triggers\":[{\"kind\":\"quickAccessAction\"},{\"kind\":\"historyAction\"}]}"
+preset = "quick-copy"
+enabled = true
+capture = "area"
+save_to_export = false
+menu_bar = false
+quick_access = true
+history = true
+finder = false
+capture_event = "off"
+clipboard_event = false
+watch_folder = ""
+external_invocation = false
+
+[automations.b8c6d6d8-5c3a-4840-8978-3d3036e21531.steps.01]
+kind = "copy_image"
+
+[automations.b8c6d6d8-5c3a-4840-8978-3d3036e21531.steps.02]
+kind = "notify"
+
+[automations.1c6cdc0e-fbbe-4e94-bc97-5574321d2deb]
+order = 1
+name = "Cloud Share"
+data = "{\"externalInvocation\":false,\"id\":\"1C6CDC0E-FBBE-4E94-BC97-5574321D2DEB\",\"isEnabled\":true,\"name\":\"Cloud Share\",\"presetID\":\"cloud-share\",\"schemaVersion\":2,\"source\":{\"kind\":\"capture\",\"mode\":\"area\",\"saveToExportDirectory\":false},\"steps\":[{\"id\":\"FA42ED50-4B1A-4221-85ED-9EF1995D10E9\",\"isEnabled\":true,\"kind\":\"copyImage\",\"onFailure\":\"stop\"},{\"config\":{\"destination\":\"default\"},\"id\":\"886398F5-2A26-4036-8A5A-1FD7D9BF8431\",\"isEnabled\":true,\"kind\":\"upload\",\"onFailure\":\"stop\"},{\"config\":{\"custom\":\"\",\"style\":\"url\"},\"id\":\"77FD272C-92DB-4AEE-9174-ACA2D13633C6\",\"isEnabled\":true,\"kind\":\"copyLink\",\"onFailure\":\"stop\"},{\"id\":\"6450E25C-75C0-45DF-A169-CC4FE32F5C15\",\"isEnabled\":true,\"kind\":\"notify\",\"onFailure\":\"stop\"}],\"symbol\":\"link\",\"triggers\":[{\"kind\":\"quickAccessAction\"},{\"kind\":\"historyAction\"}]}"
+preset = "cloud-share"
+enabled = true
+capture = "area"
+save_to_export = false
+menu_bar = false
+quick_access = true
+history = true
+finder = false
+capture_event = "off"
+clipboard_event = false
+watch_folder = ""
+external_invocation = false
+
+[automations.1c6cdc0e-fbbe-4e94-bc97-5574321d2deb.steps.01]
+kind = "copy_image"
+
+[automations.1c6cdc0e-fbbe-4e94-bc97-5574321d2deb.steps.02]
+kind = "upload"
+
+[automations.1c6cdc0e-fbbe-4e94-bc97-5574321d2deb.steps.03]
+kind = "copy_link"
+style = "url"
+
+[automations.1c6cdc0e-fbbe-4e94-bc97-5574321d2deb.steps.04]
+kind = "notify"
+
+[automations.146e0688-2ef0-4f78-990d-cde0a01ae7e1]
+order = 2
+name = "Docs Shot"
+data = "{\"externalInvocation\":false,\"id\":\"146E0688-2EF0-4F78-990D-CDE0A01AE7E1\",\"isEnabled\":false,\"name\":\"Docs Shot\",\"presetID\":\"docs-shot\",\"schemaVersion\":2,\"source\":{\"kind\":\"capture\",\"mode\":\"activeWindow\",\"saveToExportDirectory\":false},\"steps\":[{\"config\":{},\"id\":\"B71FABD6-214B-4996-93E6-C12096B71CB2\",\"isEnabled\":true,\"kind\":\"applyCanvasPreset\",\"onFailure\":\"stop\"},{\"config\":{\"maxDimension\":1600,\"mode\":\"maxDimension\",\"scalePercent\":50},\"id\":\"1AD1C628-94ED-4532-89C2-B5D988CA04A3\",\"isEnabled\":true,\"kind\":\"resize\",\"onFailure\":\"stop\"},{\"config\":{\"format\":\"webp\",\"quality\":85},\"id\":\"08130FB9-F374-4291-96DA-44143761D252\",\"isEnabled\":true,\"kind\":\"convert\",\"onFailure\":\"stop\"},{\"config\":{\"conflict\":\"uniquify\",\"nameTemplate\":\"{date}-{appName}\"},\"id\":\"E323CD76-C563-4920-81BE-AAE8E2C8578D\",\"isEnabled\":true,\"kind\":\"saveToFolder\",\"onFailure\":\"stop\"},{\"config\":{\"template\":\"![{file.basename}]({saved.relativeURL})\"},\"id\":\"BDBD1BEE-8841-4DB6-817B-D58B3CAEF7FA\",\"isEnabled\":true,\"kind\":\"copyText\",\"onFailure\":\"stop\"},{\"id\":\"AE283785-DA57-4234-AD05-95CA20E68548\",\"isEnabled\":true,\"kind\":\"notify\",\"onFailure\":\"stop\"}],\"symbol\":\"doc.richtext\",\"triggers\":[{\"kind\":\"quickAccessAction\"},{\"kind\":\"historyAction\"}]}"
+preset = "docs-shot"
+enabled = false
+capture = "active_window"
+save_to_export = false
+menu_bar = false
+quick_access = true
+history = true
+finder = false
+capture_event = "off"
+clipboard_event = false
+watch_folder = ""
+external_invocation = false
+
+[automations.146e0688-2ef0-4f78-990d-cde0a01ae7e1.steps.01]
+kind = "apply_canvas_preset"
+preset = "default"
+
+[automations.146e0688-2ef0-4f78-990d-cde0a01ae7e1.steps.02]
+kind = "resize"
+mode = "max_dimension"
+max_dimension = 1600
+scale_percent = 50
+
+[automations.146e0688-2ef0-4f78-990d-cde0a01ae7e1.steps.03]
+kind = "convert"
+format = "webp"
+quality = 85
+
+[automations.146e0688-2ef0-4f78-990d-cde0a01ae7e1.steps.04]
+kind = "save_to_folder"
+name = "{date}-{appName}"
+conflict = "uniquify"
+
+[automations.146e0688-2ef0-4f78-990d-cde0a01ae7e1.steps.05]
+kind = "copy_text"
+template = "![{file.basename}]({saved.relativeURL})"
+
+[automations.146e0688-2ef0-4f78-990d-cde0a01ae7e1.steps.06]
+kind = "notify"
+
+[automations.98256905-f982-4a44-b44e-a6946b621bbf]
+order = 3
+name = "GIF Share"
+data = "{\"externalInvocation\":false,\"id\":\"98256905-F982-4A44-B44E-A6946B621BBF\",\"isEnabled\":true,\"name\":\"GIF Share\",\"presetID\":\"gif-share\",\"schemaVersion\":2,\"source\":{\"kind\":\"capture\",\"mode\":\"recordingArea\",\"recordingOutput\":\"gif\",\"saveToExportDirectory\":false},\"steps\":[{\"config\":{\"destination\":\"default\"},\"id\":\"BCD58D57-C528-4615-A2E9-FB01A3367E59\",\"isEnabled\":true,\"kind\":\"upload\",\"onFailure\":\"stop\"},{\"config\":{\"custom\":\"\",\"style\":\"url\"},\"id\":\"1E8408A5-F3C4-4290-8A73-3B79893C3B16\",\"isEnabled\":true,\"kind\":\"copyLink\",\"onFailure\":\"stop\"},{\"id\":\"65374C0E-F38A-4189-8CE7-CE065D3C6897\",\"isEnabled\":true,\"kind\":\"notify\",\"onFailure\":\"stop\"}],\"symbol\":\"photo.stack\",\"triggers\":[{\"kind\":\"quickAccessAction\"},{\"kind\":\"historyAction\"}]}"
+preset = "gif-share"
+enabled = true
+capture = "recording_area"
+save_to_export = false
+recording_output = "gif"
+menu_bar = false
+quick_access = true
+history = true
+finder = false
+capture_event = "off"
+clipboard_event = false
+watch_folder = ""
+external_invocation = false
+
+[automations.98256905-f982-4a44-b44e-a6946b621bbf.steps.01]
+kind = "upload"
+
+[automations.98256905-f982-4a44-b44e-a6946b621bbf.steps.02]
+kind = "copy_link"
+style = "url"
+
+[automations.98256905-f982-4a44-b44e-a6946b621bbf.steps.03]
+kind = "notify"
+
+[automations.2e042bdd-9392-496f-a6e4-f14cabce7871]
+order = 4
+name = "Translate Snip"
+data = "{\"externalInvocation\":false,\"id\":\"2E042BDD-9392-496F-A6E4-F14CABCE7871\",\"isEnabled\":true,\"name\":\"Translate Snip\",\"presetID\":\"translate-snip\",\"schemaVersion\":2,\"source\":{\"kind\":\"capture\",\"mode\":\"area\",\"saveToExportDirectory\":false},\"steps\":[{\"config\":{\"includeQR\":false},\"id\":\"B895A7D4-0CA5-4C18-B9C1-D87F206E2DD1\",\"isEnabled\":true,\"kind\":\"ocr\",\"onFailure\":\"stop\"},{\"config\":{},\"id\":\"B2C9DE00-62D2-496E-81AD-6A4A6A3F49E1\",\"isEnabled\":true,\"kind\":\"translate\",\"onFailure\":\"stop\"},{\"config\":{\"template\":\"{text}\"},\"id\":\"979607A8-E273-4821-8D30-02EE1665F6D6\",\"isEnabled\":true,\"kind\":\"copyText\",\"onFailure\":\"stop\"},{\"id\":\"E67A2FF7-158A-47E3-852C-99E3B34799A7\",\"isEnabled\":true,\"kind\":\"notify\",\"onFailure\":\"stop\"}],\"symbol\":\"character.bubble\",\"triggers\":[{\"kind\":\"quickAccessAction\"},{\"kind\":\"historyAction\"}]}"
+preset = "translate-snip"
+enabled = true
+capture = "area"
+save_to_export = false
+menu_bar = false
+quick_access = true
+history = true
+finder = false
+capture_event = "off"
+clipboard_event = false
+watch_folder = ""
+external_invocation = false
+
+[automations.2e042bdd-9392-496f-a6e4-f14cabce7871.steps.01]
+kind = "ocr"
+include_qr = false
+
+[automations.2e042bdd-9392-496f-a6e4-f14cabce7871.steps.02]
+kind = "translate"
+
+[automations.2e042bdd-9392-496f-a6e4-f14cabce7871.steps.03]
+kind = "copy_text"
+template = "{text}"
+
+[automations.2e042bdd-9392-496f-a6e4-f14cabce7871.steps.04]
+kind = "notify"
+
+[automations.87944f06-6d0a-49cb-a73d-54de0d6dbc34]
+order = 5
+name = "Share Menu"
+data = "{\"externalInvocation\":false,\"id\":\"87944F06-6D0A-49CB-A73D-54DE0D6DBC34\",\"isEnabled\":true,\"name\":\"Share Menu\",\"presetID\":\"share-menu\",\"schemaVersion\":2,\"source\":{\"kind\":\"capture\",\"mode\":\"area\",\"saveToExportDirectory\":false},\"steps\":[{\"config\":{\"choices\":[\"b8c6d6d8-5c3a-4840-8978-3d3036e21531\",\"1c6cdc0e-fbbe-4e94-bc97-5574321d2deb\",\"146e0688-2ef0-4f78-990d-cde0a01ae7e1\"]},\"id\":\"0DB4381D-B61D-407D-90B2-7F98BB1777D9\",\"isEnabled\":true,\"kind\":\"ask\",\"onFailure\":\"stop\"}],\"symbol\":\"list.bullet.rectangle\",\"triggers\":[{\"kind\":\"quickAccessAction\"},{\"kind\":\"historyAction\"}]}"
+preset = "share-menu"
+enabled = true
+capture = "area"
+save_to_export = false
+menu_bar = false
+quick_access = true
+history = true
+finder = false
+capture_event = "off"
+clipboard_event = false
+watch_folder = ""
+external_invocation = false
+
+[automations.87944f06-6d0a-49cb-a73d-54de0d6dbc34.steps.01]
+kind = "ask"
+choices = ["b8c6d6d8-5c3a-4840-8978-3d3036e21531", "1c6cdc0e-fbbe-4e94-bc97-5574321d2deb", "146e0688-2ef0-4f78-990d-cde0a01ae7e1"]
+
+[automations.31ab8070-2e1e-4d2b-b664-5026fbb4022e]
+order = 6
+name = "Design Router"
+data = "{\"externalInvocation\":false,\"id\":\"31AB8070-2E1E-4D2B-B664-5026FBB4022E\",\"isEnabled\":false,\"name\":\"Design Router\",\"presetID\":\"design-router\",\"schemaVersion\":2,\"source\":{\"kind\":\"capture\",\"mode\":\"activeWindow\",\"saveToExportDirectory\":false},\"steps\":[{\"config\":{\"match\":\"all\",\"otherwise\":\"skip:3\",\"predicates\":[{\"bundleIDs\":[\"com.figma.Desktop\",\"com.bohemiancoding.sketch3\"],\"type\":\"frontmost_app\"}]},\"id\":\"3FEDA7A5-2119-4E3F-B52A-9961FCC8F576\",\"isEnabled\":true,\"kind\":\"condition\",\"onFailure\":\"stop\"},{\"config\":{\"conflict\":\"uniquify\",\"nameTemplate\":\"{appName}\\/{datetime}\"},\"id\":\"8110C8EA-7A15-4AD9-8510-CFD924F944B0\",\"isEnabled\":true,\"kind\":\"saveToFolder\",\"onFailure\":\"stop\"},{\"id\":\"FB4903D6-71C7-43F8-AA30-95A8B75E8613\",\"isEnabled\":true,\"kind\":\"notify\",\"onFailure\":\"stop\"},{\"id\":\"E93AEE5D-2C9C-4DEE-A83B-EAD2795E4237\",\"isEnabled\":true,\"kind\":\"stop\",\"onFailure\":\"stop\"},{\"config\":{\"conflict\":\"uniquify\",\"folder\":\"export\",\"nameTemplate\":\"{file.basename}\"},\"id\":\"C1B60671-3835-4307-BDA7-1B4033A33030\",\"isEnabled\":true,\"kind\":\"saveToFolder\",\"onFailure\":\"stop\"},{\"id\":\"D84619F1-3B14-4526-A124-2318B85B5B95\",\"isEnabled\":true,\"kind\":\"notify\",\"onFailure\":\"stop\"}],\"symbol\":\"arrow.triangle.branch\",\"triggers\":[{\"kind\":\"quickAccessAction\"},{\"kind\":\"historyAction\"}]}"
+preset = "design-router"
+enabled = false
+capture = "active_window"
+save_to_export = false
+menu_bar = false
+quick_access = true
+history = true
+finder = false
+capture_event = "off"
+clipboard_event = false
+watch_folder = ""
+external_invocation = false
+
+[automations.31ab8070-2e1e-4d2b-b664-5026fbb4022e.steps.01]
+kind = "condition"
+match = "all"
+otherwise = "skip:3"
+
+[automations.31ab8070-2e1e-4d2b-b664-5026fbb4022e.steps.01.predicates.01]
+type = "frontmost_app"
+bundle_ids = ["com.figma.Desktop", "com.bohemiancoding.sketch3"]
+
+[automations.31ab8070-2e1e-4d2b-b664-5026fbb4022e.steps.02]
+kind = "save_to_folder"
+name = "{appName}/{datetime}"
+conflict = "uniquify"
+
+[automations.31ab8070-2e1e-4d2b-b664-5026fbb4022e.steps.03]
+kind = "notify"
+
+[automations.31ab8070-2e1e-4d2b-b664-5026fbb4022e.steps.04]
+kind = "stop"
+
+[automations.31ab8070-2e1e-4d2b-b664-5026fbb4022e.steps.05]
+kind = "save_to_folder"
+folder = "export"
+name = "{file.basename}"
+conflict = "uniquify"
+
+[automations.31ab8070-2e1e-4d2b-b664-5026fbb4022e.steps.06]
+kind = "notify"
+
+[automations.1532c56e-69b5-4162-a1b7-5c6f97ee7761]
+order = 7
+name = "Safe Share"
+data = "{\"externalInvocation\":false,\"id\":\"1532C56E-69B5-4162-A1B7-5C6F97EE7761\",\"isEnabled\":true,\"name\":\"Safe Share\",\"presetID\":\"safe-share\",\"schemaVersion\":2,\"source\":{\"kind\":\"capture\",\"mode\":\"area\",\"saveToExportDirectory\":false},\"steps\":[{\"config\":{\"categories\":[\"emails\",\"phoneNumbers\",\"paymentCards\",\"credentials\"],\"style\":\"pixelate\"},\"id\":\"CD1ED4AB-9564-492A-AFBA-14352C5B732A\",\"isEnabled\":true,\"kind\":\"redact\",\"onFailure\":\"stop\"},{\"config\":{\"destination\":\"default\"},\"id\":\"AB555298-31EE-4E11-8D46-7755E3F3D6E6\",\"isEnabled\":true,\"kind\":\"upload\",\"onFailure\":\"stop\"},{\"config\":{\"custom\":\"\",\"style\":\"url\"},\"id\":\"E3AB7C5C-42B1-44DC-B58F-0964D2BF1AC4\",\"isEnabled\":true,\"kind\":\"copyLink\",\"onFailure\":\"stop\"},{\"id\":\"DF2E12AC-F38B-4373-90A4-7654B99FE381\",\"isEnabled\":true,\"kind\":\"notify\",\"onFailure\":\"stop\"}],\"symbol\":\"eye.slash.circle\",\"triggers\":[{\"kind\":\"quickAccessAction\"},{\"kind\":\"historyAction\"}]}"
+preset = "safe-share"
+enabled = true
+capture = "area"
+save_to_export = false
+menu_bar = false
+quick_access = true
+history = true
+finder = false
+capture_event = "off"
+clipboard_event = false
+watch_folder = ""
+external_invocation = false
+
+[automations.1532c56e-69b5-4162-a1b7-5c6f97ee7761.steps.01]
+kind = "redact"
+categories = ["emails", "phoneNumbers", "paymentCards", "credentials"]
+style = "pixelate"
+
+[automations.1532c56e-69b5-4162-a1b7-5c6f97ee7761.steps.02]
+kind = "upload"
+
+[automations.1532c56e-69b5-4162-a1b7-5c6f97ee7761.steps.03]
+kind = "copy_link"
+style = "url"
+
+[automations.1532c56e-69b5-4162-a1b7-5c6f97ee7761.steps.04]
+kind = "notify"
