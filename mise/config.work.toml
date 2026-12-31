@@ -1,3 +1,7 @@
+[env]
+# 仕事の文書をclaude.aiに置かないよう、Claude CodeのArtifactを無効にする
+CLAUDE_CODE_DISABLE_ARTIFACT = "1"
+
 [bootstrap.packages]
 "brew-cask:google-drive" = "latest"
 "brew-cask:notion" = "latest"
